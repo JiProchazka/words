@@ -60,7 +60,7 @@ async function submit() {
           <input v-model="enrich" type="checkbox" class="mt-1">
           <span>
             <span class="flex items-center gap-1 font-medium"><SparklesIcon class="size-3.5" /> Let the AI add a note and example sentences</span>
-            <span class="text-muted-foreground">Sentences use easy vocabulary and give the cloze exercises something to work with. Needs OpenCode.</span>
+            <span class="text-muted-foreground">The note is shown after each answer. Needs OpenCode.</span>
           </span>
         </label>
         <DialogFooter>

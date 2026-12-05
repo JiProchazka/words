@@ -1,7 +1,7 @@
-export type Format = 'choice' | 'recall' | 'cloze' | 'typed' | 'scenario'
+export type Format = 'recall' | 'typed' | 'scenario'
 
 /** Difficulty ladder: a new word has to pass each format in order. */
-export const LADDER: Format[] = ['choice', 'recall', 'cloze', 'typed', 'scenario']
+export const LADDER: Format[] = ['recall', 'typed', 'scenario']
 
 export interface SentenceDTO {
   id: number
@@ -61,8 +61,6 @@ export interface DeckWithPlan extends DeckDTO {
 
 export interface SessionItem {
   word: WordDTO
-  /** Three wrong translations for the recognition format. */
-  distractors: string[]
 }
 
 export interface SessionPayload {

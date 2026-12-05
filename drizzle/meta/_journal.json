@@ -15,6 +15,13 @@
       "when": 1796505668139,
       "tag": "0001_drop_stories",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796507499888,
+      "tag": "0002_three_step_ladder",
+      "breakpoints": true
     }
   ]
 }

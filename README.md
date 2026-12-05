@@ -7,8 +7,8 @@ a difficulty ladder, spaced repetition and special handling for words that will 
 ## How it works
 
 - **Your own words.** Paste a list (`word ; translation`, or just the word). Optionally the AI adds translations, a note on cognates and example sentences built from easy vocabulary.
-- **Small batches with a ladder.** About 7 new words at a time. Each climbs through recognition, cued recall, gap-fill in a sentence, typed production and a whole-sentence scenario judged by the AI. A word only moves up when it passes the harder format, and a similar-looking word is kept out of the same batch.
-- **A fresh sentence every review.** Gap-fill rotates through a word's sentences, least recently used first.
+- **Small batches with a ladder.** About 7 new words at a time. Each climbs three steps: recall with a self-check (I knew it / I didn't), typing the word, and a whole-sentence scenario judged by the AI. Reviews are always scenarios. A word only moves up when it passes the harder format, and a similar-looking word is kept out of the same batch.
+- **A fresh situation every review.** The AI writes a new scenario each time, so you can't memorise the card.
 - **Deadline-aware scheduling.** Set "300 words by the 20th" and the daily load is worked out, with an honest warning when it is not realistic. After the ladder, [FSRS](https://github.com/open-spaced-repetition/ts-fsrs) schedules the reviews.
 - **Leech handling.** After 4 failures a word is flagged. Instead of more repeats you get a mnemonic, a contrast with the word you confuse it with, or a sentence of your own.
 - No streaks or points.
