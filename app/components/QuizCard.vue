@@ -1,25 +1,17 @@
 <script setup lang="ts">
 import { CheckIcon, XIcon } from '@lucide/vue'
-import type { Format, SessionItem, WordDTO } from '#shared/types'
+import type { WordDTO } from '#shared/types'
 
 const props = defineProps<{
-  item: SessionItem
-  format: Format
+  word: WordDTO
+  step: 'recall' | 'scenario'
   targetLang: string
-  /** Which learning step this is, shown as a small label. */
   caption?: string
 }>()
-const emit = defineEmits<{ answer: [correct: boolean], next: [], updated: [word: WordDTO] }>()
+const emit = defineEmits<{ answer: [correct: boolean], skip: [], next: [], updated: [word: WordDTO] }>()
 
-const word = computed(() => props.item.word)
-/** The scenario exercise can hand over to typing when the AI is unavailable. */
-const override = ref<Format | null>(null)
-const fmt = computed(() => override.value ?? props.format)
-const input = ref('')
-const inputEl = ref<{ $el?: HTMLInputElement } | null>(null)
 const answered = ref(false)
 const correct = ref(false)
-const accentSlip = ref(false)
 const revealed = ref(false)
 let answeredAt = 0
 let revealedAt = 0
@@ -32,20 +24,14 @@ function finish(ok: boolean) {
   emit('answer', ok)
 }
 
-function submitTyped() {
-  if (answered.value || !input.value.trim()) return
-  const r = checkTyped(input.value, word.value.term)
-  accentSlip.value = r === 'accent'
-  finish(r !== 'wrong')
+function reveal() {
+  revealed.value = true
+  revealedAt = Date.now()
 }
-
-onMounted(() => {
-  nextTick(() => inputEl.value?.$el?.focus())
-})
 
 useEventListener(window, 'keydown', (e: KeyboardEvent) => {
   if (e.repeat) return
-  const recallOpen = fmt.value === 'recall' && revealed.value && !answered.value
+  const recallOpen = props.step === 'recall' && revealed.value && !answered.value
   if (e.key === 'Enter') {
     if (answered.value) {
       if (Date.now() - answeredAt > 250) {
@@ -53,10 +39,9 @@ useEventListener(window, 'keydown', (e: KeyboardEvent) => {
         emit('next')
       }
     }
-    else if (fmt.value === 'recall' && !revealed.value) {
+    else if (props.step === 'recall' && !revealed.value) {
       e.preventDefault()
-      revealed.value = true
-      revealedAt = Date.now()
+      reveal()
     }
     else if (recallOpen && Date.now() - revealedAt > 250) {
       e.preventDefault()
@@ -68,108 +53,61 @@ useEventListener(window, 'keydown', (e: KeyboardEvent) => {
     finish(false)
   }
 })
-
-function scenarioUnavailable() {
-  override.value = 'typed'
-  nextTick(() => inputEl.value?.$el?.focus())
-}
-
-const titles: Record<Format, string> = {
-  scenario: 'Use it in a sentence',
-  recall: 'Say it to yourself, then check',
-  typed: 'Type the word',
-}
 </script>
 
 <template>
   <Card>
     <CardHeader>
       <CardDescription class="flex items-center justify-between">
-        <span>{{ titles[fmt] }}</span>
+        <span>{{ step === 'recall' ? 'Say it to yourself, then check' : 'Use it in a sentence' }}</span>
         <span v-if="caption">{{ caption }}</span>
       </CardDescription>
     </CardHeader>
 
     <CardContent class="space-y-6">
-      <!-- prompt -->
-      <div v-if="fmt !== 'scenario'" class="space-y-2">
-        <template v-if="fmt === 'recall'">
+      <ScenarioPractice
+        v-if="step === 'scenario'"
+        :word-id="word.id"
+        :translation="word.translation"
+        @result="finish"
+        @unavailable="emit('skip')"
+      />
+
+      <template v-else>
+        <div class="space-y-2">
           <p class="text-3xl font-semibold tracking-tight">
             {{ word.translation }}
           </p>
           <p class="text-sm text-muted-foreground">
             How do you say this in {{ languageLabel(targetLang) }}?
           </p>
-        </template>
+        </div>
 
-        <template v-else>
-          <p class="text-3xl font-semibold tracking-tight">
-            {{ word.translation }}
-          </p>
-          <p class="text-sm text-muted-foreground">
-            Type it in {{ languageLabel(targetLang) }}.
-          </p>
-        </template>
-      </div>
-
-      <!-- answer area -->
-      <ScenarioPractice
-        v-if="fmt === 'scenario'"
-        :word-id="word.id"
-        :translation="word.translation"
-        @result="finish"
-        @unavailable="scenarioUnavailable"
-      />
-
-      <div v-else-if="fmt === 'recall'">
-        <template v-if="!revealed">
-          <Button @click="revealed = true; revealedAt = Date.now()">
+        <div>
+          <Button v-if="!revealed" @click="reveal">
             Show answer <kbd class="ml-1 rounded bg-primary-foreground/20 px-1 text-xs">Enter</kbd>
           </Button>
-        </template>
-        <template v-else>
-          <div class="mb-4 flex items-center gap-3">
-            <p class="text-2xl font-semibold">
+          <template v-else>
+            <p class="mb-4 text-2xl font-semibold">
               {{ word.term }}
             </p>
-          </div>
-          <div v-if="!answered" class="flex gap-2">
-            <Button @click="finish(true)">
-              <CheckIcon /> I knew it <kbd class="ml-1 rounded bg-primary-foreground/20 px-1 text-xs">Enter</kbd>
-            </Button>
-            <Button variant="outline" @click="finish(false)">
-              <XIcon /> I didn't <kbd class="ml-1 rounded bg-muted px-1 text-xs">Esc</kbd>
-            </Button>
-          </div>
-        </template>
-      </div>
-
-      <form v-else class="flex gap-2" @submit.prevent="submitTyped">
-        <Input
-          ref="inputEl"
-          v-model="input"
-          class="h-10 text-base"
-          autocomplete="off"
-          autocapitalize="off"
-          spellcheck="false"
-          :disabled="answered"
-        />
-        <Button type="submit" size="lg" :disabled="answered || !input.trim()">
-          Check
-        </Button>
-      </form>
-
-      <!-- feedback -->
-      <div v-if="answered" class="space-y-4 rounded-lg border p-4" :class="correct ? 'border-green-600/40 bg-green-600/5' : 'border-destructive/40 bg-destructive/5'">
-        <div class="flex items-center justify-between gap-3">
-          <p class="flex items-center gap-2 font-medium">
-            <CheckIcon v-if="correct" class="size-4 text-green-600" />
-            <XIcon v-else class="size-4 text-destructive" />
-            {{ correct ? 'Correct' : 'Not quite' }}
-          </p>
+            <div v-if="!answered" class="flex gap-2">
+              <Button @click="finish(true)">
+                <CheckIcon /> I knew it <kbd class="ml-1 rounded bg-primary-foreground/20 px-1 text-xs">Enter</kbd>
+              </Button>
+              <Button variant="outline" @click="finish(false)">
+                <XIcon /> I didn't <kbd class="ml-1 rounded bg-muted px-1 text-xs">Esc</kbd>
+              </Button>
+            </div>
+          </template>
         </div>
-        <p v-if="accentSlip" class="text-sm text-amber-700 dark:text-amber-400">
-          Counted, but watch the accents: <strong>{{ word.term }}</strong>
+      </template>
+
+      <div v-if="answered" class="space-y-4 rounded-lg border p-4" :class="correct ? 'border-green-600/40 bg-green-600/5' : 'border-destructive/40 bg-destructive/5'">
+        <p class="flex items-center gap-2 font-medium">
+          <CheckIcon v-if="correct" class="size-4 text-green-600" />
+          <XIcon v-else class="size-4 text-destructive" />
+          {{ correct ? 'Correct' : 'Not quite' }}
         </p>
         <p class="text-lg">
           <strong>{{ word.term }}</strong> <span class="text-muted-foreground">= {{ word.translation }}</span>

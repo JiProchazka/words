@@ -44,7 +44,7 @@ async function save() {
       <DialogHeader>
         <DialogTitle>{{ local.term }}</DialogTitle>
         <DialogDescription>
-          {{ local.graduated ? 'Learned' : local.introducedAt ? `Learning, step ${local.stage + 1} of ${LADDER.length}` : 'Not started' }}
+          {{ local.isNew ? 'New' : 'Learned' }}
           <template v-if="local.failures">
             · failed {{ local.failures }}×
           </template>

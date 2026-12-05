@@ -1,21 +1,21 @@
 # Words
 
 A vocabulary trainer for learning a few hundred words fast. It follows the method from the
-[shared chat](https://claude.ai/share/6439faf4-cd5f-496f-9bc0-3b317631e6a5): recall instead of rereading, small batches,
-a difficulty ladder, spaced repetition and special handling for words that will not stick.
+[shared chat](https://claude.ai/share/6439faf4-cd5f-496f-9bc0-3b317631e6a5): recall instead of rereading, producing the word in
+a whole sentence, spaced repetition and special handling for words that will not stick.
 
 ## How it works
 
-- **Your own words.** Paste a list (`word ; translation`, or just the word). Optionally the AI adds translations, a note on cognates and example sentences built from easy vocabulary.
-- **Small batches with a ladder.** About 7 new words at a time. Each climbs three steps: recall with a self-check (I knew it / I didn't), typing the word, and a whole-sentence scenario judged by the AI. Reviews are always scenarios. A word only moves up when it passes the harder format, and a similar-looking word is kept out of the same batch.
-- **A fresh situation every review.** The AI writes a new scenario each time, so you can't memorise the card.
-- **Deadline-aware scheduling.** Set "300 words by the 20th" and the daily load is worked out, with an honest warning when it is not realistic. After the ladder, [FSRS](https://github.com/open-spaced-repetition/ts-fsrs) schedules the reviews.
-- **Leech handling.** After 4 failures a word is flagged. Instead of more repeats you get a mnemonic, a contrast with the word you confuse it with, or a sentence of your own.
+- **Your own words.** Paste a list (`word ; translation`, or just the word). Optionally the AI adds translations and a note on cognates or etymology.
+- **One session a day, everything in it.** The session holds every new word and every word that is due. There are no batches and no daily limit on new words.
+- **Two exercises per word, mixed.** Each word gets a recall ("I knew it" with Enter, "I didn't" with Esc) and then a whole-sentence scenario: the AI makes up a situation, you write a sentence, the AI judges it. All words are shuffled together, but a word's recall always comes before its own scenario, and the scenario is asked even after a failed recall. A new word is first shown once with its translation and note.
+- **Scheduling.** When a word has had both exercises it is scheduled with [FSRS](https://github.com/open-spaced-repetition/ts-fsrs): if either failed it counts as missed, otherwise as good. If the AI is unavailable the scenario is skipped and the word is scheduled on its recall alone.
+- **Leech handling.** After 4 missed sessions a word is flagged. Instead of more repeats you get a mnemonic or a contrast with the word you confuse it with.
 - No streaks or points.
 
 ## Stack
 
-Nuxt 4 · [shadcn-vue](https://www.shadcn-vue.com) (components added with `npx shadcn-vue@latest add`) · SQLite with Drizzle ORM · OpenCode API for AI.
+Nuxt 4 · [shadcn-vue](https://www.shadcn-vue.com) (components added with `npx shadcn-vue@latest add`) · Postgres (Supabase) with Drizzle ORM · OpenCode API for AI.
 
 ## Setup
 
@@ -30,12 +30,13 @@ Settings live in `.env`:
 | Variable | Meaning |
 | --- | --- |
 | `OPENCODE_API_KEY` | Your OpenCode API key. Without it the AI features are off and everything else still works. |
-| `OPENCODE_BASE_URL` | Default `https://opencode.ai/inference/openai/v1` (OpenAI-compatible `/chat/completions`). |
-| `OPENCODE_MODEL` | Default `kimi-k2.6`. |
+| `OPENCODE_BASE_URL` | Required for AI, e.g. `https://opencode.ai/inference/openai/v1` (OpenAI-compatible `/chat/completions`). |
+| `OPENCODE_MODEL` | Required for AI, e.g. `gpt-6.2-sol`. |
+| `NUXT_PUBLIC_SUPABASE_URL` / `NUXT_PUBLIC_SUPABASE_KEY` | Supabase project URL and publishable key (Project settings > API). Used for login: every page except `/login` and every `/api/**` route needs a logged-in user. Disable public sign-ups in Supabase Auth and create your user in the dashboard. |
 | `MCP_API_KEY` | Key required by the MCP endpoint (see below). Empty disables it. |
-| `DATABASE_PATH` | SQLite file, default `.data/words.db`. |
+| `DATABASE_URL` | Postgres connection string, e.g. from Supabase. Required. |
 
-The AI parts are translations, sentences, mnemonics, the "what do I confuse it with" explanation and the whole-sentence scenarios.
+The AI parts are translations, notes, mnemonics, the "what do I confuse it with" explanation and the whole-sentence scenarios.
 
 ## MCP server
 
@@ -45,7 +46,7 @@ A small MCP server lets an AI client add words. It is served by the app itself a
 - **Tools:**
   - `list_decks`: ids, names and word counts.
   - `create_deck`: creates a deck (Slovenian from Czech). Only when the user asks for a new one.
-  - `add_word`: adds a word to a deck. `deckId` is required: if it is missing the tool adds nothing and tells the client to ask the user which deck to use, or whether to create a new one. Without a translation the AI provides it; `enrich` also adds a note and example sentences.
+  - `add_word`: adds a word to a deck. `deckId` is required: if it is missing the tool adds nothing and tells the client to ask the user which deck to use, or whether to create a new one. Without a translation the AI provides it; `enrich` also adds a note.
 
 Example client config (Claude Code):
 
@@ -55,7 +56,9 @@ claude mcp add --transport http words http://localhost:3000/mcp --header "Author
 
 ## Database
 
-Schema: `server/db/schema.ts`. After changing it run `npm run db:generate`; migrations in `drizzle/` are applied automatically when the server starts.
+Postgres through Drizzle ORM and `postgres.js`. Put your Supabase connection string in `DATABASE_URL` (Project settings > Database > Connection string, replace `[YOUR-PASSWORD]`). The direct connection and the session pooler both work, and so does the transaction pooler (prepared statements are switched off for it). SSL is required for every host except localhost.
+
+Schema: `server/db/schema.ts`. Migrations in `drizzle/` are applied automatically when the server starts. After changing the schema run `npm run db:generate` and restart.
 
 ## Production
 

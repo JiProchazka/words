@@ -7,7 +7,6 @@ const emit = defineEmits<{ updated: [word: WordDTO] }>()
 
 const busy = ref<string | null>(null)
 const mnemonic = ref(props.word.mnemonic ?? '')
-const sentence = ref('')
 watch(() => props.word.mnemonic, v => (mnemonic.value = v ?? ''))
 
 async function run<T extends WordDTO>(key: string, fn: () => Promise<T>) {
@@ -23,18 +22,11 @@ async function run<T extends WordDTO>(key: string, fn: () => Promise<T>) {
   }
 }
 
-const generate = (kind: 'mnemonic' | 'contrast' | 'sentences') =>
+const generate = (kind: 'mnemonic' | 'contrast') =>
   run(kind, () => $fetch<WordDTO>(`/api/words/${props.word.id}/generate`, { method: 'POST', body: { kind } }))
 
 const saveMnemonic = () =>
   run('save', () => $fetch<WordDTO>(`/api/words/${props.word.id}`, { method: 'PATCH', body: { mnemonic: mnemonic.value || null } }))
-
-const addSentence = () =>
-  run('sentence', async () => {
-    const w = await $fetch<WordDTO>(`/api/words/${props.word.id}/sentences`, { method: 'POST', body: { text: sentence.value } })
-    sentence.value = ''
-    return w
-  })
 
 const resolve = () =>
   run('resolve', () => $fetch<WordDTO>(`/api/words/${props.word.id}/resolve-leech`, { method: 'POST' }))
@@ -73,16 +65,6 @@ const resolve = () =>
       <Button size="sm" variant="secondary" :disabled="busy !== null" @click="generate('contrast')">
         <SparklesIcon /> {{ busy === 'contrast' ? 'Thinking…' : word.contrast ? 'Try another' : 'What do I confuse it with?' }}
       </Button>
-    </div>
-
-    <div class="space-y-1.5">
-      <Label>Write your own sentence</Label>
-      <form class="flex gap-2" @submit.prevent="addSentence">
-        <Input v-model="sentence" :placeholder="`A sentence with “${word.term}”`" />
-        <Button size="sm" type="submit" variant="secondary" :disabled="busy !== null || sentence.trim().length < 3">
-          Add
-        </Button>
-      </form>
     </div>
 
     <Button size="sm" variant="outline" :disabled="busy !== null" @click="resolve">

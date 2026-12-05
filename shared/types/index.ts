@@ -1,17 +1,3 @@
-export type Format = 'recall' | 'typed' | 'scenario'
-
-/** Difficulty ladder: a new word has to pass each format in order. */
-export const LADDER: Format[] = ['recall', 'typed', 'scenario']
-
-export interface SentenceDTO {
-  id: number
-  wordId: number
-  text: string
-  gap: string
-  translation: string | null
-  source: 'user' | 'ai'
-}
-
 export interface WordDTO {
   id: number
   deckId: number
@@ -20,30 +6,22 @@ export interface WordDTO {
   note: string | null
   mnemonic: string | null
   contrast: string | null
-  stage: number
-  graduated: boolean
-  introducedAt: number | null
+  /** True until the word has been tested once. */
+  isNew: boolean
+  /** When the word is next due; null while new. */
   due: number | null
   failures: number
   leech: boolean
-  sentences: SentenceDTO[]
 }
-
-export type PlanStatus = 'done' | 'on-track' | 'tight' | 'unrealistic' | 'overdue' | 'no-deadline'
 
 export interface Plan {
   total: number
   newCount: number
-  inProgress: number
-  graduated: number
+  learned: number
   dueCount: number
   leechCount: number
-  introducedToday: number
+  /** Days until the deadline, today included; null without a deadline. */
   daysLeft: number | null
-  dailyTarget: number
-  remainingToday: number
-  status: PlanStatus
-  message: string
 }
 
 export interface DeckDTO {
@@ -59,24 +37,16 @@ export interface DeckWithPlan extends DeckDTO {
   plan: Plan
 }
 
-export interface SessionItem {
-  word: WordDTO
-}
-
+/** Everything that is tested today: all new words plus all words that are due. */
 export interface SessionPayload {
   deck: DeckDTO
-  reviews: SessionItem[]
-  batch: SessionItem[]
+  words: WordDTO[]
   plan: Plan
 }
 
-export interface AnswerResult {
-  stage: number
-  graduated: boolean
-  leech: boolean
-  newlyLeech: boolean
-  due: number | null
+export interface ReviewResult {
   word: WordDTO
+  newlyLeech: boolean
 }
 
 export interface ScenarioEvaluation {

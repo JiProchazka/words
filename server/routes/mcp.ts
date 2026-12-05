@@ -59,7 +59,7 @@ function buildServer(): McpServer {
       deckId: z.number().int().optional().describe('Deck id from list_decks or create_deck. Do not guess it; ask the user'),
       translation: z.string().trim().optional().describe('Translation into the learner\'s language; leave out to let the AI provide it'),
       note: z.string().trim().optional().describe('Optional note: cognate, etymology or a memory hook'),
-      enrich: z.boolean().optional().describe('Also let the AI add a note and example sentences (default false)'),
+      enrich: z.boolean().optional().describe('Also let the AI add a note on cognates or etymology (default false)'),
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
   }, async ({ term, translation, note, deckId, enrich }) => {

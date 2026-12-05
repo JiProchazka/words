@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { levenshtein } from '#shared/utils/text'
 
 const Body = z.object({
-  kind: z.enum(['sentences', 'mnemonic', 'contrast']),
+  kind: z.enum(['mnemonic', 'contrast']),
 })
 
 export default defineEventHandler(async (event) => {
@@ -19,20 +19,6 @@ export default defineEventHandler(async (event) => {
 
   const others = await db.select().from(tables.words)
     .where(and(eq(tables.words.deckId, deck.id), ne(tables.words.id, id)))
-
-  if (kind === 'sentences') {
-    const known = others.filter(o => o.stage >= GRADUATED).map(o => o.term)
-    const [g] = await enrichWords({
-      target, native, known, sentenceCount: 3,
-      words: [{ term: word.term, translation: word.translation }],
-    })
-    for (const s of g?.sentences ?? []) {
-      if (!s.text || !s.gap || !s.text.toLowerCase().includes(s.gap.toLowerCase())) continue
-      await db.insert(tables.sentences).values({
-        wordId: id, text: s.text, gap: s.gap, translation: s.translation ?? null, source: 'ai',
-      })
-    }
-  }
 
   if (kind === 'mnemonic') {
     const res = await askJson<{ mnemonic: string }>(system, `Write a vivid, short mnemonic in ${native} that links how the ${target} word "${word.term}" sounds or looks to its meaning "${word.translation}". Two sentences at most. Return {"mnemonic": "..."}.`)

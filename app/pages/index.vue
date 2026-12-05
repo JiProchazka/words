@@ -42,9 +42,9 @@ const { data: decks } = await useFetch('/api/decks')
             </CardDescription>
           </CardHeader>
           <CardContent class="space-y-3">
-            <Progress :model-value="d.plan.total ? (d.plan.graduated / d.plan.total) * 100 : 0" />
+            <Progress :model-value="d.plan.total ? (d.plan.learned / d.plan.total) * 100 : 0" />
             <div class="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-              <span>{{ d.plan.graduated }} / {{ d.plan.total }} learned</span>
+              <span>{{ d.plan.learned }} / {{ d.plan.total }} learned</span>
               <Badge v-if="d.plan.dueCount" variant="secondary">
                 {{ d.plan.dueCount }} due
               </Badge>

@@ -35,9 +35,7 @@ async function removeDeck() {
 }
 
 function status(w: WordDTO) {
-  if (w.graduated) return { label: 'Learned', variant: 'default' as const }
-  if (w.introducedAt) return { label: `Step ${w.stage + 1}/${LADDER.length}`, variant: 'secondary' as const }
-  return { label: 'New', variant: 'outline' as const }
+  return w.isNew ? { label: 'New', variant: 'outline' as const } : { label: 'Learned', variant: 'default' as const }
 }
 
 function updateLeech(w: WordDTO) {
