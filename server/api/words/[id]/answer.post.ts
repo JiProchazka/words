@@ -6,7 +6,7 @@ import { LADDER, type AnswerResult } from '#shared/types'
 const LEECH_AFTER = 4
 
 const Body = z.object({
-  format: z.enum(['choice', 'recall', 'cloze', 'typed', 'scenario']),
+  format: z.enum(['recall', 'typed', 'scenario']),
   correct: z.boolean(),
   sentenceId: z.number().int().optional(),
 })

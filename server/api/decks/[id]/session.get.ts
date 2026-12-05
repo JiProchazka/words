@@ -1,5 +1,5 @@
 import { and, asc, eq, isNull, isNotNull, lte, lt } from 'drizzle-orm'
-import type { SessionItem, SessionPayload, WordDTO } from '#shared/types'
+import type { SessionItem, SessionPayload } from '#shared/types'
 import { levenshtein } from '#shared/utils/text'
 
 const BATCH_SIZE = 7
@@ -62,21 +62,12 @@ export default defineEventHandler(async (event): Promise<SessionPayload> => {
 
   const all = await loadWords(deck.id)
   const byId = new Map(all.map(x => [x.id, x]))
-  const pool = all.map(x => x.translation)
-
-  const withDistractors = (word: WordDTO): SessionItem => {
-    const others = [...new Set(pool.filter(t => t.toLowerCase() !== word.translation.toLowerCase()))]
-    for (let i = others.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [others[i], others[j]] = [others[j]!, others[i]!]
-    }
-    return { word, distractors: others.slice(0, 3) }
-  }
+  const item = (id: number): SessionItem[] => (byId.get(id) ? [{ word: byId.get(id)! }] : [])
 
   return {
     deck: toDeckDTO(deck),
-    reviews: dueIds.flatMap(id => (byId.get(id) ? [withDistractors(byId.get(id)!)] : [])),
-    batch: batchIds.flatMap(id => (byId.get(id) ? [withDistractors(byId.get(id)!)] : [])),
+    reviews: dueIds.flatMap(item),
+    batch: batchIds.flatMap(item),
     plan,
   }
 })

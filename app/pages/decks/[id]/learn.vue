@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ArrowLeftIcon } from '@lucide/vue'
-import type { AnswerResult, Format, SentenceDTO, SessionItem, SessionPayload, WordDTO } from '#shared/types'
+import type { AnswerResult, Format, SessionItem, SessionPayload, WordDTO } from '#shared/types'
 import { LADDER } from '#shared/types'
 
 const route = useRoute()
@@ -11,11 +11,7 @@ interface Entry {
   uid: number
   wordId: number
   kind: 'review' | 'learn'
-  /** The ladder rung the server expects for a learning word. */
-  rung: Format
-  /** What is actually shown (a rung may fall back, e.g. gap-fill without a sentence). */
-  display: Format
-  sentence: SentenceDTO | null
+  format: Format
 }
 
 const phase = ref<'loading' | 'quiz' | 'done' | 'error'>('loading')
@@ -23,7 +19,6 @@ const errorText = ref('')
 const session = ref<SessionPayload | null>(null)
 const items = reactive(new Map<number, SessionItem>())
 const queue = ref<Entry[]>([])
-const sentenceUse = new Map<number, number>()
 let uid = 0
 
 const stats = reactive({ reviews: 0, reviewsTotal: 0, correct: 0, answered: 0, graduated: 0, batchTotal: 0, leeches: [] as string[] })
@@ -37,40 +32,10 @@ const pct = computed(() => {
   return total ? ((stats.reviews + stats.graduated) / total) * 100 : 0
 })
 
-function pickSentence(word: WordDTO): SentenceDTO | null {
-  let best: SentenceDTO | null = null
-  for (const s of word.sentences) {
-    if (!best || (sentenceUse.get(s.id) ?? 0) < (sentenceUse.get(best.id) ?? 0)) best = s
-  }
-  return best
-}
-
-function fallback(rung: Format, item: SessionItem, sentence: SentenceDTO | null): Format {
-  if (rung === 'choice' && item.distractors.length < 1) return 'recall'
-  if (rung === 'cloze' && !sentence) return 'typed'
-  return rung
-}
-
-function reviewFormat(item: SessionItem, sentence: SentenceDTO | null): Format {
-  // Production beats recognition: mostly gap-fill, typing and whole sentences.
-  const pool: Format[] = ['typed', 'typed']
-  if (sentence) pool.push('cloze', 'cloze', 'cloze')
-  if (item.distractors.length) pool.push('choice')
-  // a whole-sentence exercise written by the AI on the spot
-  pool.push('scenario', 'scenario')
-  return pool[Math.floor(Math.random() * pool.length)]!
-}
-
 function makeEntry(wordId: number, kind: 'review' | 'learn'): Entry {
-  const item = items.get(wordId)!
-  const sentence = pickSentence(item.word)
-  if (kind === 'review') {
-    const display = reviewFormat(item, sentence)
-    return { uid: ++uid, wordId, kind, rung: display, display, sentence: display === 'cloze' ? sentence : null }
-  }
-  const rung = LADDER[Math.min(item.word.stage, LADDER.length - 1)]!
-  const display = fallback(rung, item, sentence)
-  return { uid: ++uid, wordId, kind, rung, display, sentence: display === 'cloze' ? sentence : null }
+  // Reviews are always a whole sentence; a learning word gets the format of its current step.
+  const format: Format = kind === 'review' ? 'scenario' : LADDER[Math.min(items.get(wordId)!.word.stage, LADDER.length - 1)]!
+  return { uid: ++uid, wordId, kind, format }
 }
 
 async function load() {
@@ -109,11 +74,10 @@ function onAnswer(correct: boolean) {
   if (!entry) return
   stats.answered++
   if (correct) stats.correct++
-  if (entry.sentence) sentenceUse.set(entry.sentence.id, (sentenceUse.get(entry.sentence.id) ?? 0) + 1)
   lastResult = null
   saving = $fetch<AnswerResult>(`/api/words/${entry.wordId}/answer`, {
     method: 'POST',
-    body: { format: entry.rung, correct, sentenceId: entry.sentence?.id },
+    body: { format: entry.format, correct },
   }).then((r) => {
     lastResult = r
     items.get(entry.wordId)!.word = r.word
@@ -180,8 +144,7 @@ onMounted(load)
       v-else-if="phase === 'quiz' && current && currentItem && session"
       :key="current.uid"
       :item="currentItem"
-      :format="current.display"
-      :sentence="current.sentence"
+      :format="current.format"
       :target-lang="session.deck.targetLang"
       :caption="caption"
       @answer="onAnswer"

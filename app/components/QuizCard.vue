@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import { CheckIcon, XIcon } from '@lucide/vue'
-import type { Format, SentenceDTO, SessionItem, WordDTO } from '#shared/types'
+import type { Format, SessionItem, WordDTO } from '#shared/types'
 
 const props = defineProps<{
   item: SessionItem
   format: Format
-  sentence: SentenceDTO | null
   targetLang: string
   /** Which learning step this is, shown as a small label. */
   caption?: string
@@ -22,29 +21,8 @@ const answered = ref(false)
 const correct = ref(false)
 const accentSlip = ref(false)
 const revealed = ref(false)
-const pickedOption = ref<string | null>(null)
 let answeredAt = 0
 let revealedAt = 0
-
-const options = computed(() => {
-  const all = [word.value.translation, ...props.item.distractors]
-  for (let i = all.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [all[i], all[j]] = [all[j]!, all[i]!]
-  }
-  return all
-})
-
-const cloze = computed(() => {
-  const s = props.sentence
-  if (!s) return null
-  const i = s.text.toLowerCase().indexOf(s.gap.toLowerCase())
-  if (i < 0) return null
-  return { before: s.text.slice(0, i), after: s.text.slice(i + s.gap.length) }
-})
-
-/** What the typed answer is compared with: the form used in the sentence for cloze, else the word. */
-const expected = computed(() => (props.format === 'cloze' && props.sentence ? props.sentence.gap : word.value.term))
 
 function finish(ok: boolean) {
   if (answered.value) return
@@ -56,15 +34,9 @@ function finish(ok: boolean) {
 
 function submitTyped() {
   if (answered.value || !input.value.trim()) return
-  const r = checkTyped(input.value, expected.value)
+  const r = checkTyped(input.value, word.value.term)
   accentSlip.value = r === 'accent'
   finish(r !== 'wrong')
-}
-
-function pick(option: string) {
-  if (answered.value) return
-  pickedOption.value = option
-  finish(option === word.value.translation)
 }
 
 onMounted(() => {
@@ -104,9 +76,7 @@ function scenarioUnavailable() {
 
 const titles: Record<Format, string> = {
   scenario: 'Use it in a sentence',
-  choice: 'What does this mean?',
   recall: 'Say it to yourself, then check',
-  cloze: 'Fill the gap',
   typed: 'Type the word',
 }
 </script>
@@ -123,30 +93,12 @@ const titles: Record<Format, string> = {
     <CardContent class="space-y-6">
       <!-- prompt -->
       <div v-if="fmt !== 'scenario'" class="space-y-2">
-        <template v-if="fmt === 'choice'">
-          <p class="text-3xl font-semibold tracking-tight">
-            {{ word.term }}
-          </p>
-        </template>
-
-        <template v-else-if="fmt === 'recall'">
+        <template v-if="fmt === 'recall'">
           <p class="text-3xl font-semibold tracking-tight">
             {{ word.translation }}
           </p>
           <p class="text-sm text-muted-foreground">
             How do you say this in {{ languageLabel(targetLang) }}?
-          </p>
-        </template>
-
-        <template v-else-if="fmt === 'cloze' && cloze">
-          <p class="text-2xl leading-relaxed">
-            {{ cloze.before }}<span class="mx-1 inline-block min-w-16 border-b-2 border-foreground/40 align-baseline">&nbsp;</span>{{ cloze.after }}
-          </p>
-          <p v-if="sentence?.translation" class="text-sm text-muted-foreground">
-            {{ sentence.translation }}
-          </p>
-          <p class="text-sm text-muted-foreground">
-            Meaning of the missing word: {{ word.translation }}
           </p>
         </template>
 
@@ -168,20 +120,6 @@ const titles: Record<Format, string> = {
         @result="finish"
         @unavailable="scenarioUnavailable"
       />
-
-      <div v-else-if="fmt === 'choice'" class="grid gap-2">
-        <Button
-          v-for="o in options"
-          :key="o"
-          variant="outline"
-          class="h-auto justify-start whitespace-normal py-2.5 text-left text-base"
-          :class="answered && o === word.translation ? 'border-green-600 bg-green-600/10' : answered && o === pickedOption ? 'border-destructive bg-destructive/10' : ''"
-          :disabled="answered"
-          @click="pick(o)"
-        >
-          {{ o }}
-        </Button>
-      </div>
 
       <div v-else-if="fmt === 'recall'">
         <template v-if="!revealed">
@@ -231,13 +169,10 @@ const titles: Record<Format, string> = {
           </p>
         </div>
         <p v-if="accentSlip" class="text-sm text-amber-700 dark:text-amber-400">
-          Counted, but watch the accents: <strong>{{ expected }}</strong>
+          Counted, but watch the accents: <strong>{{ word.term }}</strong>
         </p>
         <p class="text-lg">
           <strong>{{ word.term }}</strong> <span class="text-muted-foreground">= {{ word.translation }}</span>
-        </p>
-        <p v-if="sentence && (fmt === 'cloze' || !correct)" class="text-sm text-muted-foreground">
-          {{ sentence.text }}
         </p>
         <p v-if="word.note" class="text-sm">
           {{ word.note }}
