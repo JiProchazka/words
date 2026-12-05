@@ -7,7 +7,9 @@ const route = useRoute()
 const id = Number(route.params.id)
 
 const { data: deck, refresh: refreshDeck, error } = await useFetch(`/api/decks/${id}`)
-const { data: words, refresh: refreshWords } = await useFetch<WordDTO[]>(`/api/decks/${id}/words`)
+// Not awaited: the page renders right away and the table shows a spinner while the words load.
+const { data: words, status: wordsStatus, refresh: refreshWords } = useFetch<WordDTO[]>(`/api/decks/${id}/words`, { lazy: true })
+const wordsLoading = computed(() => wordsStatus.value === 'pending' && !words.value)
 if (error.value) throw createError({ statusCode: 404, statusMessage: 'Deck not found', fatal: true })
 useHead({ title: () => deck.value?.name ?? 'Deck' })
 
@@ -111,7 +113,7 @@ function updateLeech(w: WordDTO) {
     <Tabs default-value="words">
       <TabsList>
         <TabsTrigger value="words">
-          Words ({{ words?.length ?? 0 }})
+          Words<template v-if="words"> ({{ words.length }})</template>
         </TabsTrigger>
         <TabsTrigger value="leeches">
           Leeches ({{ leeches.length }})
@@ -122,7 +124,13 @@ function updateLeech(w: WordDTO) {
         <div class="flex justify-end">
           <AddWordsDialog :deck-id="id" @added="refresh" />
         </div>
-        <div v-if="words?.length" class="rounded-lg border">
+        <div v-if="wordsLoading" class="flex justify-center rounded-lg border py-16">
+          <Badge variant="secondary">
+            <Spinner />
+            Loading
+          </Badge>
+        </div>
+        <div v-else-if="words?.length" class="rounded-lg border">
           <Table>
             <TableHeader>
               <TableRow>
