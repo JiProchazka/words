@@ -31,9 +31,26 @@ Settings live in `.env`:
 | `OPENCODE_API_KEY` | Your OpenCode API key. Without it the AI features are off and everything else still works. |
 | `OPENCODE_BASE_URL` | Default `https://opencode.ai/inference/openai/v1` (OpenAI-compatible `/chat/completions`). |
 | `OPENCODE_MODEL` | Default `kimi-k2.6`. |
+| `MCP_API_KEY` | Key required by the MCP endpoint (see below). Empty disables it. |
 | `DATABASE_PATH` | SQLite file, default `.data/words.db`. |
 
 The AI parts are translations, sentences, mnemonics, the "what do I confuse it with" explanation and the whole-sentence scenarios.
+
+## MCP server
+
+A small MCP server lets an AI client add words. It is served by the app itself at `POST /mcp` (Streamable HTTP, stateless).
+
+- **API key:** every request needs the key from `MCP_API_KEY` in `.env`, sent as `Authorization: Bearer <key>` (or `x-api-key`). Without the variable the endpoint is disabled; with a missing or wrong key it answers 401. Generate a key with `openssl rand -hex 32`.
+- **Tools:**
+  - `list_decks`: ids, names and word counts.
+  - `create_deck`: creates a deck (Slovenian from Czech). Only when the user asks for a new one.
+  - `add_word`: adds a word to a deck. `deckId` is required: if it is missing the tool adds nothing and tells the client to ask the user which deck to use, or whether to create a new one. Without a translation the AI provides it; `enrich` also adds a note and example sentences.
+
+Example client config (Claude Code):
+
+```bash
+claude mcp add --transport http words http://localhost:3000/mcp --header "Authorization: Bearer <MCP_API_KEY>"
+```
 
 ## Database
 

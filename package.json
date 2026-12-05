@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@lucide/vue": "^1.88.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@nuxt/eslint": "^1.17.0",
     "@nuxt/icon": "^2.6.5",
     "@vueuse/core": "^15.1.0",
