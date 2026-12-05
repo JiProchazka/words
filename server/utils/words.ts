@@ -17,7 +17,7 @@ export interface AddWordsResult {
 
 /**
  * Add words to a deck. Entries without a translation (or all of them, with `enrich`)
- * are completed by the AI; an AI failure never blocks words that already have a translation.
+ * are completed by the AI (translation and note); an AI failure never blocks words that already have a translation.
  */
 export async function addWords(deck: DeckRow, entries: WordEntry[], opts: { enrich: boolean }): Promise<AddWordsResult> {
   const db = useDB()
@@ -34,7 +34,6 @@ export async function addWords(deck: DeckRow, entries: WordEntry[], opts: { enri
   })
   const duplicates = entries.length - fresh.length
 
-  const known = [...existing]
   const generated = new Map<string, Generated>()
   let aiError: string | undefined
   const toEnrich = opts.enrich ? fresh : fresh.filter(w => !w.translation)
@@ -45,8 +44,6 @@ export async function addWords(deck: DeckRow, entries: WordEntry[], opts: { enri
           target: languageLabel(deck.targetLang),
           native: languageLabel(deck.nativeLang),
           words: toEnrich.slice(i, i + 12),
-          known,
-          sentenceCount: 2,
         })
         for (const g of res) generated.set(g.term.toLowerCase(), g)
       }
@@ -65,19 +62,13 @@ export async function addWords(deck: DeckRow, entries: WordEntry[], opts: { enri
       skipped.push(w.term)
       continue
     }
-    const [row] = await db.insert(tables.words).values({
+    await db.insert(tables.words).values({
       deckId: deck.id,
       term: w.term,
       translation,
       note: w.note || g?.note || null,
-    }).returning()
+    })
     added++
-    for (const s of g?.sentences ?? []) {
-      if (!s.text || !s.gap || !s.text.toLowerCase().includes(s.gap.toLowerCase())) continue
-      await db.insert(tables.sentences).values({
-        wordId: row!.id, text: s.text, gap: s.gap, translation: s.translation ?? null, source: 'ai',
-      })
-    }
   }
   return { added, duplicates, skipped, aiError }
 }

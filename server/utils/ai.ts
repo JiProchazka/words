@@ -12,11 +12,11 @@ interface ChatResponse {
 /** Ask the model for JSON. */
 export async function askJson<T>(system: string, prompt: string): Promise<T> {
   const apiKey = process.env.OPENCODE_API_KEY?.trim()
-  if (!apiKey) {
-    throw createError({ statusCode: 503, statusMessage: 'AI is not configured. Set OPENCODE_API_KEY in .env and restart the server.' })
+  const baseUrl = process.env.OPENCODE_BASE_URL?.trim().replace(/\/$/, '')
+  const model = process.env.OPENCODE_MODEL?.trim()
+  if (!apiKey || !baseUrl || !model) {
+    throw createError({ statusCode: 503, statusMessage: 'AI is not configured. Set OPENCODE_API_KEY, OPENCODE_BASE_URL and OPENCODE_MODEL in .env and restart the server.' })
   }
-  const baseUrl = (process.env.OPENCODE_BASE_URL?.trim() || 'https://opencode.ai/inference/openai/v1').replace(/\/$/, '')
-  const model = process.env.OPENCODE_MODEL?.trim() || 'kimi-k2.6'
 
   let res: Response
   try {
@@ -67,29 +67,20 @@ export interface Generated {
   term: string
   translation?: string
   note?: string
-  sentences?: { text: string, gap: string, translation?: string }[]
 }
 
-/**
- * Fill in translations, a short note on cognates/etymology and example
- * sentences for a list of words. Sentences should only use `known` words.
- */
+/** Fill in translations and a short note on cognates or etymology for a list of words. */
 export async function enrichWords(opts: {
   target: string
   native: string
   words: { term: string, translation?: string }[]
-  known: string[]
-  sentenceCount: number
 }): Promise<Generated[]> {
-  const { target, native, words, known, sentenceCount } = opts
+  const { target, native, words } = opts
   const system = `You are a vocabulary coach for a ${native} speaker learning ${target}.`
   const prompt = `For each ${target} word below return an object:
 {"term": the word exactly as given,
  "translation": a short ${native} translation (keep the given one if present),
- "note": one short ${native} sentence on a cognate, etymology or a memorable hook, or "" if there is none,
- "sentences": [${sentenceCount} objects {"text": a natural ${target} sentence of at most 12 words, "gap": the exact form of the word as it appears in the sentence, "translation": ${native} translation}]}
-
-Rules for sentences: each must contain the word. Apart from the word itself use only very common words${known.length ? ` and, where possible, words from this list of words the learner already knows: ${known.slice(0, 150).join(', ')}` : ''}. Vary the sentences so they give different contexts.
+ "note": one short ${native} sentence on a cognate, etymology or a memorable hook, or "" if there is none}
 
 Words:
 ${words.map(w => `- ${w.term}${w.translation ? ` = ${w.translation}` : ''}`).join('\n')}

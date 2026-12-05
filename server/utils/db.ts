@@ -1,8 +1,5 @@
-import { mkdirSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
-import Database from 'better-sqlite3'
-import { drizzle } from 'drizzle-orm/better-sqlite3'
-import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
+import { drizzle } from 'drizzle-orm/postgres-js'
+import postgres from 'postgres'
 import * as schema from '../db/schema'
 
 export const tables = schema
@@ -10,19 +7,19 @@ export const tables = schema
 type DB = ReturnType<typeof createDb>
 
 function createDb() {
-  const file = resolve(process.env.DATABASE_PATH ?? '.data/words.db')
-  mkdirSync(dirname(file), { recursive: true })
-  const sqlite = new Database(file)
-  sqlite.pragma('journal_mode = WAL')
-  sqlite.pragma('foreign_keys = ON')
-  const db = drizzle(sqlite, { schema })
-  migrate(db, { migrationsFolder: resolve('drizzle') })
-  return db
+  const url = process.env.DATABASE_URL?.trim()
+  if (!url) {
+    throw createError({ statusCode: 503, statusMessage: 'The database is not configured. Set DATABASE_URL in .env (your Supabase connection string) and restart the server.' })
+  }
+  const local = /@(localhost|127\.0\.0\.1|\[::1\])(:|\/|$)/.test(url)
+  // prepare: false because Supabase's pooler in transaction mode does not support prepared statements.
+  const client = postgres(url, { prepare: false, ssl: local ? false : 'require', max: 10 })
+  return drizzle({ client, schema })
 }
 
 const g = globalThis as unknown as { __wordsDb?: DB }
 
-/** Single shared SQLite connection; migrations run on first use. */
+/** One shared connection pool for the whole server. */
 export function useDB(): DB {
   return (g.__wordsDb ??= createDb())
 }

@@ -1,0 +1,7 @@
+allowBuilds:
+  better-sqlite3: set this to true or false
+  esbuild: set this to true or false
+minimumReleaseAgeExclude:
+  - '@lucide/vue@1.88.0'
+  - '@vue/language-core@3.4.0'
+  - vue-tsc@3.4.0

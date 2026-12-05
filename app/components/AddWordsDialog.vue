@@ -59,7 +59,7 @@ async function submit() {
         <label class="flex items-start gap-2 text-sm">
           <input v-model="enrich" type="checkbox" class="mt-1">
           <span>
-            <span class="flex items-center gap-1 font-medium"><SparklesIcon class="size-3.5" /> Let the AI add a note and example sentences</span>
+            <span class="flex items-center gap-1 font-medium"><SparklesIcon class="size-3.5" /> Let the AI add a note</span>
             <span class="text-muted-foreground">The note is shown after each answer. Needs OpenCode.</span>
           </span>
         </label>
