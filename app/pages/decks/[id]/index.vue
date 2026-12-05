@@ -28,18 +28,38 @@ async function saveDeadline() {
   }
 }
 
-async function removeDeck() {
-  if (!confirm(`Delete “${deck.value?.name}” and all its words?`)) return
-  await $fetch(`/api/decks/${id}`, { method: 'DELETE' })
-  await navigateTo('/')
+// One shared confirmation dialog for both deletes.
+const pendingDelete = ref<{ title: string, description: string, run: () => Promise<void> } | null>(null)
+const confirmOpen = ref(false)
+
+function askDeleteDeck() {
+  confirmOpen.value = true
+  pendingDelete.value = {
+    title: `Delete “${deck.value?.name}”?`,
+    description: 'The deck and all its words will be deleted. This cannot be undone.',
+    run: async () => {
+      await $fetch(`/api/decks/${id}`, { method: 'DELETE' })
+      await navigateTo('/')
+    },
+  }
 }
 
-async function removeWord(w: WordDTO) {
-  if (!confirm(`Delete “${w.term}”?`)) return
+function askDeleteWord(w: WordDTO) {
+  confirmOpen.value = true
+  pendingDelete.value = {
+    title: `Delete “${w.term}”?`,
+    description: 'The word and its review history will be deleted. This cannot be undone.',
+    run: async () => {
+      await $fetch(`/api/words/${w.id}`, { method: 'DELETE' })
+      await refresh()
+      toast.success('Word deleted')
+    },
+  }
+}
+
+async function confirmDelete() {
   try {
-    await $fetch(`/api/words/${w.id}`, { method: 'DELETE' })
-    await refresh()
-    toast.success('Word deleted')
+    await pendingDelete.value?.run()
   }
   catch (e) {
     toastError(e)
@@ -79,7 +99,7 @@ function updateLeech(w: WordDTO) {
             </Label>
             <Input id="deadline" v-model="deadline" type="date" class="w-40" @change="saveDeadline" />
           </div>
-          <Button variant="ghost" size="icon" aria-label="Delete deck" @click="removeDeck">
+          <Button variant="ghost" size="icon" aria-label="Delete deck" @click="askDeleteDeck">
             <Trash2Icon />
           </Button>
         </div>
@@ -133,7 +153,7 @@ function updateLeech(w: WordDTO) {
                   {{ w.due ? new Date(w.due).toLocaleDateString() : '' }}
                 </TableCell>
                 <TableCell class="text-right">
-                  <Button variant="ghost" size="icon" :aria-label="`Delete ${w.term}`" @click.stop="removeWord(w)">
+                  <Button variant="ghost" size="icon" :aria-label="`Delete ${w.term}`" @click.stop="askDeleteWord(w)">
                     <Trash2Icon />
                   </Button>
                 </TableCell>
@@ -161,6 +181,21 @@ function updateLeech(w: WordDTO) {
       </TabsContent>
 
     </Tabs>
+
+    <AlertDialog v-model:open="confirmOpen">
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{{ pendingDelete?.title }}</AlertDialogTitle>
+          <AlertDialogDescription>{{ pendingDelete?.description }}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction variant="destructive" @click="confirmDelete">
+            Delete
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
 
     <WordDialog :word="selected" @close="selected = null" @changed="refresh" />
   </div>
