@@ -34,6 +34,18 @@ async function removeDeck() {
   await navigateTo('/')
 }
 
+async function removeWord(w: WordDTO) {
+  if (!confirm(`Delete “${w.term}”?`)) return
+  try {
+    await $fetch(`/api/words/${w.id}`, { method: 'DELETE' })
+    await refresh()
+    toast.success('Word deleted')
+  }
+  catch (e) {
+    toastError(e)
+  }
+}
+
 function status(w: WordDTO) {
   return w.isNew ? { label: 'New', variant: 'outline' as const } : { label: 'Learned', variant: 'default' as const }
 }
@@ -100,6 +112,9 @@ function updateLeech(w: WordDTO) {
                 <TableHead class="text-right">
                   Next review
                 </TableHead>
+                <TableHead class="w-10">
+                  <span class="sr-only">Actions</span>
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -116,6 +131,11 @@ function updateLeech(w: WordDTO) {
                 </TableCell>
                 <TableCell class="text-right text-muted-foreground">
                   {{ w.due ? new Date(w.due).toLocaleDateString() : '' }}
+                </TableCell>
+                <TableCell class="text-right">
+                  <Button variant="ghost" size="icon" :aria-label="`Delete ${w.term}`" @click.stop="removeWord(w)">
+                    <Trash2Icon />
+                  </Button>
                 </TableCell>
               </TableRow>
             </TableBody>
