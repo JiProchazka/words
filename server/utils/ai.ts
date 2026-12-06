@@ -101,13 +101,15 @@ export interface Scenario { situation: string, question: string }
  * A fresh, short situation in the learner's language that forces them to use `term`
  * in a whole sentence. Nothing is stored: every call writes a new one.
  */
-export function generateScenario(o: { target: string, native: string, term: string, translation: string }) {
+export function generateScenario(o: { target: string, native: string, term: string, translation: string, level: Level }) {
   const setting = SETTINGS[Math.floor(Math.random() * SETTINGS.length)]
   return askJson<Scenario>(
     `You write short speaking exercises for a ${o.native} speaker learning ${o.target}.`,
     `The ${o.target} word is "${o.term}", meaning "${o.translation}".
 
 Write a small real-life scenario in ${o.native}, roughly set in ${setting}, where the learner would naturally need this word. Then ask how they would say something in ${o.target} in that situation, so that a good answer has to use the word.
+
+The learner's ${o.target} level is CEFR ${o.level}. Pick a situation and a task that a ${o.level} learner can handle, so that a natural answer needs only the vocabulary and grammar of that level (plus the target word itself). Do not require structures that are clearly above ${o.level}. Expect the answer to be a sentence of the length and complexity typical for ${o.level}.
 
 The scenario should create a concrete need, for example a small problem, a purchase, a request or a piece of news to share, and the question should then be of the form "How would you ask / tell / say ...?" in ${o.native}.
 
@@ -126,7 +128,7 @@ export interface Evaluation {
 
 /** The learner's sentence is judged against the scenario and the target word. */
 export function evaluateAnswer(o: {
-  target: string, native: string, term: string, translation: string,
+  target: string, native: string, term: string, translation: string, level: Level,
   situation: string, question: string, answer: string,
 }) {
   return askJson<Evaluation>(
@@ -139,14 +141,16 @@ Question: ${o.question}
 The learner's answer in ${o.target}:
 """${o.answer}"""
 
+The learner's ${o.target} level is CEFR ${o.level}, and the exercise was written for that level. Judge correctness only. An answer written at a different level than ${o.level}, simpler or more advanced, longer or shorter, is NOT a mistake: never mark it "almost" or "wrong" and never ask for it to be rewritten because of its level. Do not compare it with the model answer's level. Point out only real errors of grammar, spelling, word choice or meaning. In the feedback, you may suggest a more natural or more advanced wording only as an optional tip, never as a correction.
+
 Judge it:
-- "correct": it answers the question, uses "${o.term}" (any correct inflected form) properly, and is understandable and grammatical. Other natural ways of saying it are fine; do not demand the model answer. Ignore capital letters and final punctuation.
+- "correct": it answers the question, uses "${o.term}" (any correct inflected form) properly, and is understandable and grammatical. Other natural ways of saying it are fine, at any level; do not demand the model answer. Ignore capital letters and final punctuation.
 - "almost": it uses the word right and would be understood, but has small grammar or spelling mistakes.
 - "wrong": the word is missing or used with the wrong meaning, it does not answer the question, or it is not understandable.
 
 Return {"verdict": "correct" | "almost" | "wrong",
 "feedback": 1-3 short sentences in ${o.native}: what was good and exactly what to fix,
 "corrected": the learner's sentence with only the necessary corrections ("" if it was already correct),
-"modelAnswer": one natural ${o.target} answer}`,
+"modelAnswer": one natural ${o.target} answer at ${o.level} level}`,
   )
 }
