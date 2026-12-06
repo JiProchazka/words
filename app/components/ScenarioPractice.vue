@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CheckIcon, MessageCircleQuestionMarkIcon, SparklesIcon, XIcon } from '@lucide/vue'
+import { CheckIcon, SparklesIcon, XIcon } from '@lucide/vue'
 import type { ScenarioEvaluation } from '#shared/types'
 
 const props = defineProps<{ wordId: number, translation: string, targetLang: string }>()
@@ -11,13 +11,27 @@ const scenario = ref<{ situation: string, question: string } | null>(null)
 const answer = ref('')
 const evaluation = ref<ScenarioEvaluation | null>(null)
 const inputEl = ref<{ $el?: HTMLInputElement } | null>(null)
-const chatOpen = ref(false)
+/** Open state of the side chat; the card header holds the button that opens it. */
+const chatOpen = defineModel<boolean>('chatOpen', { default: false })
 
 /** What the side chat is told about the answer, once it has been checked. */
 const checked = computed(() => {
   const e = evaluation.value
   if (!e) return {}
   return { answer: answer.value, feedback: [e.feedback, e.corrected && `Corrected: ${e.corrected}`].filter(Boolean).join(' ') }
+})
+
+// Esc opens the side chat, but not while a dialog (this chat included) is already handling the key.
+useEventListener(window, 'keydown', (e: KeyboardEvent) => {
+  if (e.key !== 'Escape' || e.repeat || e.defaultPrevented || chatOpen.value || !scenario.value) return
+  if ((e.target as HTMLElement | null)?.closest?.('[role="dialog"]')) return
+  e.preventDefault()
+  chatOpen.value = true
+})
+
+// The header button can be pressed before the story exists; there is nothing to ask about yet.
+watch(chatOpen, (open) => {
+  if (open && !scenario.value) chatOpen.value = false
 })
 
 async function load() {
@@ -80,14 +94,9 @@ onMounted(load)
 
     <template v-else-if="scenario">
       <div class="space-y-2">
-        <div class="flex items-center justify-between gap-2">
-          <p class="text-sm text-muted-foreground">
-            Word: <strong class="text-foreground">{{ translation }}</strong>
-          </p>
-          <Button size="xs" variant="outline" @click="chatOpen = true">
-            <MessageCircleQuestionMarkIcon /> Ask the AI
-          </Button>
-        </div>
+        <p class="text-sm text-muted-foreground">
+          Word: <strong class="text-foreground">{{ translation }}</strong>
+        </p>
         <p class="text-sm leading-relaxed">
           {{ scenario.situation }}
         </p>
@@ -107,6 +116,7 @@ onMounted(load)
           :disabled="state !== 'ready'"
         />
         <Button type="submit" size="lg" :disabled="state !== 'ready' || !answer.trim()">
+          <Spinner v-if="state === 'checking'" />
           {{ state === 'checking' ? 'Checking…' : 'Check' }}
         </Button>
       </form>
