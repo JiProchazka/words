@@ -24,12 +24,12 @@ const { data: decks } = await useFetch('/api/decks')
       <p class="font-medium">
         No decks yet
       </p>
-      <p class="mb-4 text-sm text-muted-foreground">
+      <p class="text-sm text-muted-foreground">
         Create one, paste in a few hundred words and the app plans the rest.
       </p>
     </div>
 
-    <div class="grid gap-4 sm:grid-cols-2">
+    <div v-else class="grid gap-4 sm:grid-cols-2">
       <NuxtLink v-for="d in decks" :key="d.id" :to="`/decks/${d.id}`">
         <Card class="h-full transition-colors hover:bg-muted/40">
           <CardHeader>
@@ -42,14 +42,14 @@ const { data: decks } = await useFetch('/api/decks')
             </CardDescription>
           </CardHeader>
           <CardContent class="space-y-3">
-            <Progress :model-value="d.plan.total ? (d.plan.learned / d.plan.total) * 100 : 0" />
+            <Progress :model-value="learnedPercent(d.plan)" />
             <div class="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
               <span>{{ d.plan.learned }} / {{ d.plan.total }} learned</span>
               <Badge v-if="d.plan.dueCount" variant="secondary">
                 {{ d.plan.dueCount }} due
               </Badge>
               <Badge v-if="d.plan.leechCount" variant="outline">
-                <FlameIcon /> {{ d.plan.leechCount }} leech{{ d.plan.leechCount === 1 ? '' : 'es' }}
+                <FlameIcon /> {{ pluralize(d.plan.leechCount, 'leech', 'leeches') }}
               </Badge>
             </div>
           </CardContent>

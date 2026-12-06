@@ -1,17 +1,14 @@
-import { eq } from 'drizzle-orm'
 import { z } from 'zod'
+import type { DeckWithPlan } from '#shared/types'
 
 const Body = z.object({
-  name: z.string().trim().min(1).max(80).optional(),
-  deadline: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  name: deckNameSchema.optional(),
+  deadline: deadlineSchema.nullable().optional(),
 })
 
-export default defineEventHandler(async (event) => {
+export default defineEventHandler(async (event): Promise<DeckWithPlan> => {
+  const userId = requireUserId(event)
   const id = paramId(event)
-  const userId = await requireUserId(event)
-  await getDeckOr404(userId, id)
   const body = await readValidatedBody(event, Body.parse)
-  await useDB().update(tables.decks).set(body).where(eq(tables.decks.id, id))
-  const deck = await getDeckOr404(userId, id)
-  return { ...toDeckDTO(deck), plan: await planFor(deck) }
+  return withPlan(await updateDeck(userId, id, body))
 })

@@ -4,14 +4,15 @@ import type { WordDTO } from '#shared/types'
 defineProps<{ word: WordDTO }>()
 const emit = defineEmits<{ next: [] }>()
 
-let shownAt = Date.now()
-useEventListener(window, 'keydown', (e: KeyboardEvent) => {
-  if (e.key === 'Enter' && !e.repeat && Date.now() - shownAt > 250) {
-    e.preventDefault()
+const shown = useKeyPause()
+onMounted(shown.restart)
+useCardKeys({
+  Enter: () => {
+    if (!shown.over()) return false
     emit('next')
-  }
+    return true
+  },
 })
-onMounted(() => { shownAt = Date.now() })
 </script>
 
 <template>
@@ -34,7 +35,7 @@ onMounted(() => { shownAt = Date.now() })
         {{ word.note }}
       </p>
       <Button @click="emit('next')">
-        Continue <kbd class="ml-1 rounded bg-primary-foreground/20 px-1 text-xs">Enter</kbd>
+        Continue <KeyHint>Enter</KeyHint>
       </Button>
     </CardContent>
   </Card>

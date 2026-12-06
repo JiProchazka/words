@@ -1,33 +1,10 @@
 <script setup lang="ts">
 import { CheckIcon, CopyIcon } from '@lucide/vue'
-import { useClipboard } from '@vueuse/core'
 import type { ApiKeyStatus, CreatedApiKey } from '#shared/types'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
 
 const { data: status, refresh } = await useFetch<ApiKeyStatus>('/api/settings/api-key')
 const endpoint = `${useRequestURL().origin}/mcp`
 
-const busy = ref(false)
 const confirmOpen = ref(false)
 /** The full key, held only while the dialog is open. It is cleared when the dialog closes. */
 const newKey = ref('')
@@ -39,23 +16,13 @@ const keyOpen = computed({
 })
 
 const { copy, copied } = useClipboard({ copiedDuring: 2000 })
+const { busy, run } = useAction()
 
-async function create() {
-  busy.value = true
-  try {
-    const created = await $fetch<CreatedApiKey>('/api/settings/api-key', { method: 'POST' })
-    newKey.value = created.key
-    await refresh()
-  }
-  catch (e) {
-    toastError(e)
-  }
-  finally {
-    busy.value = false
-  }
-}
-
-const createdOn = computed(() => status.value?.createdAt ? new Date(status.value.createdAt).toLocaleDateString() : '')
+const create = () => run(async () => {
+  const created = await $fetch<CreatedApiKey>('/api/settings/api-key', { method: 'POST' })
+  newKey.value = created.key
+  await refresh()
+})
 </script>
 
 <template>
@@ -71,7 +38,7 @@ const createdOn = computed(() => status.value?.createdAt ? new Date(status.value
       <p class="text-sm text-muted-foreground">
         <template v-if="status?.exists">
           Active key <code class="rounded bg-muted px-1.5 py-0.5 font-mono text-foreground">{{ status.prefix }}…</code>
-          · created {{ createdOn }}
+          · created {{ formatDate(status.createdAt) }}
         </template>
         <template v-else>
           You have no API key yet.
@@ -86,22 +53,13 @@ const createdOn = computed(() => status.value?.createdAt ? new Date(status.value
     </CardContent>
   </Card>
 
-  <AlertDialog v-model:open="confirmOpen">
-    <AlertDialogContent>
-      <AlertDialogHeader>
-        <AlertDialogTitle>Create a new key?</AlertDialogTitle>
-        <AlertDialogDescription>
-          You can only have one key. The current key stops working as soon as the new one is created.
-        </AlertDialogDescription>
-      </AlertDialogHeader>
-      <AlertDialogFooter>
-        <AlertDialogCancel>Cancel</AlertDialogCancel>
-        <AlertDialogAction @click="create">
-          Create new key
-        </AlertDialogAction>
-      </AlertDialogFooter>
-    </AlertDialogContent>
-  </AlertDialog>
+  <ConfirmDialog
+    v-model:open="confirmOpen"
+    title="Create a new key?"
+    description="You can only have one key. The current key stops working as soon as the new one is created."
+    confirm-label="Create new key"
+    @confirm="create"
+  />
 
   <Dialog v-model:open="keyOpen">
     <DialogContent class="sm:max-w-md" @interact-outside.prevent>

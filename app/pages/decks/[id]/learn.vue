@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { ArrowLeftIcon } from '@lucide/vue'
 import type { ReviewResult, SessionPayload, WordDTO } from '#shared/types'
 import { planSession, type PlannedStep } from '#shared/utils/sessionOrder'
 
-const route = useRoute()
-const id = Number(route.params.id)
+definePageMeta({ validate: route => /^\d+$/.test(String(route.params.id)) })
+
+const id = Number(useRoute().params.id)
 
 const phase = ref<'loading' | 'quiz' | 'done' | 'error'>('loading')
 const errorText = ref('')
@@ -24,15 +24,17 @@ const currentWord = computed(() => (current.value ? words.get(current.value.word
 const pct = computed(() => (order.value.length ? (position.value / order.value.length) * 100 : 0))
 const caption = computed(() => (currentWord.value?.isNew ? 'New word' : 'Review'))
 
-// Enter leaves the finished session; the short delay keeps the Enter that finished the last card from also leaving.
-let doneAt = 0
+// Enter leaves the finished session, but not the same Enter that finished the last card.
+const sinceDone = useKeyPause()
 watch(phase, (p) => {
-  if (p === 'done') doneAt = Date.now()
+  if (p === 'done') sinceDone.restart()
 })
-useEventListener(window, 'keydown', (e: KeyboardEvent) => {
-  if (e.key !== 'Enter' || e.repeat || phase.value !== 'done' || Date.now() - doneAt < 250) return
-  e.preventDefault()
-  navigateTo(`/decks/${id}`)
+useCardKeys({
+  Enter: () => {
+    if (phase.value !== 'done' || !sinceDone.over()) return false
+    void navigateTo(`/decks/${id}`)
+    return true
+  },
 })
 
 async function load() {
@@ -110,9 +112,9 @@ onMounted(load)
 <template>
   <div class="mx-auto max-w-xl space-y-6">
     <div class="space-y-3">
-      <NuxtLink :to="`/decks/${id}`" class="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeftIcon class="size-3.5" /> {{ session?.deck.name ?? 'Back' }}
-      </NuxtLink>
+      <BackLink :to="`/decks/${id}`">
+        {{ session?.deck.name ?? 'Back' }}
+      </BackLink>
       <Progress v-if="phase === 'quiz'" :model-value="pct" />
       <p v-if="phase === 'quiz'" class="text-xs text-muted-foreground">
         {{ position }} / {{ order.length }}
@@ -167,7 +169,7 @@ onMounted(load)
         </Alert>
         <Button as-child>
           <NuxtLink :to="`/decks/${id}`">
-            Back to the deck <kbd class="ml-1 rounded bg-primary-foreground/20 px-1 text-xs">Enter</kbd>
+            Back to the deck <KeyHint>Enter</KeyHint>
           </NuxtLink>
         </Button>
       </CardContent>

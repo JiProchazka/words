@@ -3,8 +3,12 @@ import type { Plan } from '#shared/types'
 
 const props = defineProps<{ plan: Plan, deckId: number }>()
 
-const learnedPct = computed(() => (props.plan.total ? (props.plan.learned / props.plan.total) * 100 : 0))
 const todayCount = computed(() => props.plan.newCount + props.plan.dueCount)
+const numbers = computed(() => [
+  { label: 'New', value: props.plan.newCount },
+  { label: 'Due now', value: props.plan.dueCount },
+  { label: 'Learned', value: props.plan.learned },
+])
 </script>
 
 <template>
@@ -14,48 +18,36 @@ const todayCount = computed(() => props.plan.newCount + props.plan.dueCount)
       <CardDescription>
         {{ plan.learned }} of {{ plan.total }} words learned
         <template v-if="plan.daysLeft !== null">
-          · {{ plan.daysLeft }} day{{ plan.daysLeft === 1 ? '' : 's' }} to the deadline
+          · {{ pluralize(plan.daysLeft, 'day') }} to the deadline
         </template>
       </CardDescription>
     </CardHeader>
     <CardContent class="space-y-4">
-      <Progress :model-value="learnedPct" />
+      <Progress :model-value="learnedPercent(plan)" />
 
       <dl class="grid grid-cols-3 gap-3 text-sm">
-        <div>
+        <div v-for="n in numbers" :key="n.label">
           <dt class="text-muted-foreground">
-            New
+            {{ n.label }}
           </dt>
           <dd class="text-lg font-semibold">
-            {{ plan.newCount }}
-          </dd>
-        </div>
-        <div>
-          <dt class="text-muted-foreground">
-            Due now
-          </dt>
-          <dd class="text-lg font-semibold">
-            {{ plan.dueCount }}
-          </dd>
-        </div>
-        <div>
-          <dt class="text-muted-foreground">
-            Learned
-          </dt>
-          <dd class="text-lg font-semibold">
-            {{ plan.learned }}
+            {{ n.value }}
           </dd>
         </div>
       </dl>
 
       <div class="flex flex-wrap items-center gap-3">
-        <Button as-child :disabled="!todayCount">
+        <!-- A link cannot be disabled, so with nothing to do the button is not a link at all. -->
+        <Button v-if="todayCount" as-child>
           <NuxtLink :to="`/decks/${deckId}/learn`">
             Start today's session
           </NuxtLink>
         </Button>
+        <Button v-else disabled>
+          Start today's session
+        </Button>
         <span class="text-sm text-muted-foreground">
-          {{ todayCount }} word{{ todayCount === 1 ? '' : 's' }}: {{ plan.dueCount }} to review, {{ plan.newCount }} new
+          {{ pluralize(todayCount, 'word') }}: {{ plan.dueCount }} to review, {{ plan.newCount }} new
         </span>
       </div>
     </CardContent>

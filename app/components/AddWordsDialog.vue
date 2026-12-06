@@ -6,35 +6,26 @@ const props = defineProps<{ deckId: number }>()
 const emit = defineEmits<{ added: [] }>()
 
 const open = ref(false)
-const busy = ref(false)
 const text = ref('')
 const enrich = ref(true)
+const { busy, run } = useAction()
 
 const lineCount = computed(() => text.value.split('\n').filter(l => l.trim()).length)
 
-async function submit() {
-  busy.value = true
-  try {
-    const res = await $fetch(`/api/decks/${props.deckId}/words`, {
-      method: 'POST',
-      body: { text: text.value, enrich: enrich.value },
-    })
-    toast.success(`Added ${res.added} word${res.added === 1 ? '' : 's'}${res.duplicates ? `, ${res.duplicates} already in the deck` : ''}`)
-    if (res.aiError) toast.warning(`AI step failed: ${res.aiError}`)
-    if (res.skipped.length) toast.warning(`No translation for: ${res.skipped.join(', ')}. Add "word ; translation" or fix the AI setup.`)
-    if (res.added) {
-      text.value = ''
-      open.value = false
-      emit('added')
-    }
+const submit = () => run(async () => {
+  const res = await $fetch(`/api/decks/${props.deckId}/words`, {
+    method: 'POST',
+    body: { text: text.value, enrich: enrich.value },
+  })
+  toast.success(`Added ${pluralize(res.added, 'word')}${res.duplicates ? `, ${res.duplicates} already in the deck` : ''}`)
+  if (res.aiError) toast.warning(`AI step failed: ${res.aiError}`)
+  if (res.skipped.length) toast.warning(`No translation for: ${res.skipped.join(', ')}. Add "word ; translation" or fix the AI setup.`)
+  if (res.added) {
+    text.value = ''
+    open.value = false
+    emit('added')
   }
-  catch (e) {
-    toastError(e)
-  }
-  finally {
-    busy.value = false
-  }
-}
+})
 </script>
 
 <template>
@@ -54,18 +45,19 @@ async function submit() {
           v-model="text"
           class="min-h-56 font-mono text-sm"
           placeholder="hiša ; dům&#10;mačka = kočka&#10;učiti se"
+          aria-label="Words, one per line"
           autofocus
         />
         <label class="flex items-start gap-2 text-sm">
           <input v-model="enrich" type="checkbox" class="mt-1">
           <span>
             <span class="flex items-center gap-1 font-medium"><SparklesIcon class="size-3.5" /> Let the AI add a note</span>
-            <span class="text-muted-foreground">The note is shown after each answer. Needs OpenCode.</span>
+            <span class="text-muted-foreground">The note is shown after each answer. Needs the AI to be set up.</span>
           </span>
         </label>
         <DialogFooter>
           <Button type="submit" :disabled="busy || !lineCount">
-            {{ busy ? 'Working…' : `Add ${lineCount} line${lineCount === 1 ? '' : 's'}` }}
+            {{ busy ? 'Working…' : `Add ${pluralize(lineCount, 'line')}` }}
           </Button>
         </DialogFooter>
       </form>
