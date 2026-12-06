@@ -11,11 +11,11 @@ const Body = z.object({
 
 export default defineEventHandler(async (event) => {
   const id = paramId(event)
+  const userId = await requireUserId(event)
+  await getWordRowOr404(userId, id)
   const body = await readValidatedBody(event, Body.parse)
   if (Object.keys(body).length) {
     await useDB().update(tables.words).set(body).where(eq(tables.words.id, id))
   }
-  const word = await loadWord(id)
-  if (!word) throw createError({ statusCode: 404, statusMessage: 'Word not found' })
-  return word
+  return getWordOr404(userId, id)
 })

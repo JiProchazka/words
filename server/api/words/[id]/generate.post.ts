@@ -9,9 +9,9 @@ const Body = z.object({
 export default defineEventHandler(async (event) => {
   const id = paramId(event)
   const { kind } = await readValidatedBody(event, Body.parse)
-  const word = await loadWord(id)
-  if (!word) throw createError({ statusCode: 404, statusMessage: 'Word not found' })
-  const deck = await getDeckOr404(word.deckId)
+  const userId = await requireUserId(event)
+  const word = await getWordOr404(userId, id)
+  const deck = await getDeckOr404(userId, word.deckId)
   const db = useDB()
   const target = languageLabel(deck.targetLang)
   const native = languageLabel(deck.nativeLang)
@@ -37,5 +37,5 @@ Then explain in ${native}, in at most three short sentences, how to tell the two
     }
   }
 
-  return loadWord(id)
+  return getWordOr404(userId, id)
 })

@@ -5,13 +5,15 @@ const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull(
 
 export const decks = pgTable('decks', {
   id: id(),
+  /** Owner: the Supabase auth user id. Words belong to a deck, so they are owned through it. */
+  userId: uuid('user_id').notNull(),
   name: text('name').notNull(),
   targetLang: text('target_lang').notNull(),
   nativeLang: text('native_lang').notNull(),
   /** YYYY-MM-DD, local date. */
   deadline: text('deadline'),
   createdAt: createdAt(),
-}).enableRLS()
+}, t => [index('decks_user_idx').on(t.userId)]).enableRLS()
 
 export const words = pgTable('words', {
   id: id(),

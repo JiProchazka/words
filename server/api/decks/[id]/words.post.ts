@@ -19,7 +19,7 @@ function parseLines(text: string): WordEntry[] {
 }
 
 export default defineEventHandler(async (event) => {
-  const deck = await getDeckOr404(paramId(event))
+  const deck = await getDeckOr404(await requireUserId(event), paramId(event))
   const body = await readValidatedBody(event, Body.parse)
   return addWords(deck, parseLines(body.text), { enrich: body.enrich })
 })

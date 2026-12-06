@@ -31,15 +31,28 @@ export async function loadWords(deckId: number, ids?: number[]): Promise<WordDTO
   return rows.map(toWordDTO)
 }
 
-export async function loadWord(id: number): Promise<WordDTO | null> {
-  const [row] = await useDB().select().from(tables.words).where(eq(tables.words.id, id))
-  return row ? toWordDTO(row) : null
-}
-
-export async function getDeckOr404(id: number): Promise<DeckRow> {
-  const [deck] = await useDB().select().from(tables.decks).where(eq(tables.decks.id, id))
+/**
+ * A deck of this user. Another user's deck is reported as not found, the same as a missing one,
+ * so ids cannot be probed.
+ */
+export async function getDeckOr404(userId: string, id: number): Promise<DeckRow> {
+  const [deck] = await useDB().select().from(tables.decks)
+    .where(and(eq(tables.decks.id, id), eq(tables.decks.userId, userId)))
   if (!deck) throw createError({ statusCode: 404, statusMessage: 'Deck not found' })
   return deck
+}
+
+/** A word in one of this user's decks (words are owned through their deck), else 404. */
+export async function getWordRowOr404(userId: string, id: number): Promise<WordRow> {
+  const [row] = await useDB().select({ word: tables.words }).from(tables.words)
+    .innerJoin(tables.decks, eq(tables.words.deckId, tables.decks.id))
+    .where(and(eq(tables.words.id, id), eq(tables.decks.userId, userId)))
+  if (!row) throw createError({ statusCode: 404, statusMessage: 'Word not found' })
+  return row.word
+}
+
+export async function getWordOr404(userId: string, id: number): Promise<WordDTO> {
+  return toWordDTO(await getWordRowOr404(userId, id))
 }
 
 export function paramId(event: Parameters<typeof getRouterParam>[0], name = 'id'): number {

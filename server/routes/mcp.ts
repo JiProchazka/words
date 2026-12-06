@@ -1,12 +1,14 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
+import { eq } from 'drizzle-orm'
 import { z } from 'zod'
 
 /**
  * A small MCP server (Streamable HTTP) at POST /mcp.
  * Every request must carry the key from MCP_API_KEY (.env):
  *   Authorization: Bearer <key>     (or  x-api-key: <key>)
+ * It has no login, so it acts as the one user named by MCP_USER_ID (.env): it only sees and creates that user's decks.
  */
 
 const sha = (s: string) => createHash('sha256').update(s).digest()
@@ -20,7 +22,9 @@ function authorised(event: Parameters<typeof getHeader>[0], key: string): boolea
 
 const text = (t: string, isError = false) => ({ content: [{ type: 'text' as const, text: t }], ...(isError ? { isError: true } : {}) })
 
-function buildServer(): McpServer {
+function buildServer(userId: string): McpServer {
+  const userDecks = () => useDB().select().from(tables.decks).where(eq(tables.decks.userId, userId))
+
   const server = new McpServer({ name: 'words', version: '1.0.0' })
 
   server.registerTool('list_decks', {
@@ -28,7 +32,7 @@ function buildServer(): McpServer {
     description: 'List the vocabulary decks with their ids, languages and word counts.',
     annotations: { readOnlyHint: true },
   }, async () => {
-    const decks = await useDB().select().from(tables.decks)
+    const decks = await userDecks()
     const rows = await Promise.all(decks.map(async (d) => {
       const plan = await planFor(d)
       return `${d.id}: ${d.name} (${languageLabel(d.targetLang)} from ${languageLabel(d.nativeLang)}, ${plan.total} words)`
@@ -46,7 +50,7 @@ function buildServer(): McpServer {
     annotations: { readOnlyHint: false, destructiveHint: false },
   }, async ({ name, deadline }) => {
     const [deck] = await useDB().insert(tables.decks).values({
-      name, targetLang: TARGET_LANG, nativeLang: NATIVE_LANG, deadline: deadline ?? null,
+      userId, name, targetLang: TARGET_LANG, nativeLang: NATIVE_LANG, deadline: deadline ?? null,
     }).returning()
     return text(`Created deck ${deck!.id}: "${deck!.name}". Pass deckId ${deck!.id} to add_word to put words in it.`)
   })
@@ -63,7 +67,7 @@ function buildServer(): McpServer {
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
   }, async ({ term, translation, note, deckId, enrich }) => {
-    const decks = await useDB().select().from(tables.decks)
+    const decks = await userDecks()
     const list = decks.map(d => `${d.id}: ${d.name}`).join('\n')
 
     if (deckId === undefined) {
@@ -92,8 +96,13 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 401, statusMessage: 'Missing or wrong API key.' })
   }
 
+  const userId = process.env.MCP_USER_ID?.trim()
+  if (!userId || !z.string().uuid().safeParse(userId).success) {
+    throw createError({ statusCode: 503, statusMessage: 'MCP is disabled: set MCP_USER_ID in .env to the Supabase user id that owns the decks, and restart the server.' })
+  }
+
   // Stateless: a fresh server and transport per request, plain JSON responses.
-  const server = buildServer()
+  const server = buildServer(userId)
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true })
   await server.connect(transport)
   return transport.handleRequest(toWebRequest(event))
