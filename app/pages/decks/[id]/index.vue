@@ -1,64 +1,46 @@
 <script setup lang="ts">
-import { ArrowLeftIcon, FlameIcon, RefreshCwIcon, Trash2Icon } from '@lucide/vue'
+import { FlameIcon, RefreshCwIcon, Trash2Icon } from '@lucide/vue'
 import type { WordDTO } from '#shared/types'
 import { toast } from 'vue-sonner'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
-import { Spinner } from '@/components/ui/spinner'
 
-const route = useRoute()
-const id = Number(route.params.id)
+definePageMeta({ validate: route => /^\d+$/.test(String(route.params.id)) })
+
+const id = Number(useRoute().params.id)
 
 const { data: deck, refresh: refreshDeck, error } = await useFetch(`/api/decks/${id}`)
+if (error.value) {
+  throw createError({ statusCode: error.value.statusCode ?? 500, statusMessage: errorMessage(error.value), fatal: true })
+}
 // Not awaited: the page renders right away and the table shows a spinner while the words load.
 const { data: words, status: wordsStatus, refresh: refreshWords } = useFetch<WordDTO[]>(`/api/decks/${id}/words`, { lazy: true })
 const wordsLoading = computed(() => wordsStatus.value === 'pending' && !words.value)
-if (error.value) throw createError({ statusCode: 404, statusMessage: 'Deck not found', fatal: true })
 useHead({ title: () => deck.value?.name ?? 'Deck' })
 
 const selected = ref<WordDTO | null>(null)
 const leeches = computed(() => (words.value ?? []).filter(w => w.leech))
 const deadline = ref(deck.value?.deadline ?? '')
 
+/** Reloads the plan numbers and the words together. */
 const refresh = () => Promise.all([refreshDeck(), refreshWords()])
+const { busy: reloading, run: runReload } = useAction()
+const { run } = useAction()
 
-// Reloads the plan numbers and the words together.
-const reloading = ref(false)
-async function reload() {
-  reloading.value = true
-  try {
-    await refresh()
-  }
-  finally {
-    reloading.value = false
-  }
-}
+const saveDeadline = () => run(async () => {
+  await $fetch(`/api/decks/${id}`, { method: 'PATCH', body: { deadline: deadline.value || null } })
+  await refreshDeck()
+  toast.success('Deadline updated')
+})
 
-async function saveDeadline() {
-  try {
-    await $fetch(`/api/decks/${id}`, { method: 'PATCH', body: { deadline: deadline.value || null } })
-    await refreshDeck()
-    toast.success('Deadline updated')
-  }
-  catch (e) {
-    toastError(e)
-  }
-}
-
-// One shared confirmation dialog for both deletes.
+/** What the shared confirmation dialog is asking about; null while it is closed. */
 const pendingDelete = ref<{ title: string, description: string, run: () => Promise<void> } | null>(null)
-const confirmOpen = ref(false)
+const confirmOpen = computed({
+  get: () => pendingDelete.value !== null,
+  set: (open) => {
+    if (!open) pendingDelete.value = null
+  },
+})
 
 function askDeleteDeck() {
-  confirmOpen.value = true
   pendingDelete.value = {
     title: `Delete “${deck.value?.name}”?`,
     description: 'The deck and all its words will be deleted. This cannot be undone.',
@@ -70,7 +52,6 @@ function askDeleteDeck() {
 }
 
 function askDeleteWord(w: WordDTO) {
-  confirmOpen.value = true
   pendingDelete.value = {
     title: `Delete “${w.term}”?`,
     description: 'The word and its review history will be deleted. This cannot be undone.',
@@ -82,32 +63,24 @@ function askDeleteWord(w: WordDTO) {
   }
 }
 
-async function confirmDelete() {
-  try {
-    await pendingDelete.value?.run()
-  }
-  catch (e) {
-    toastError(e)
-  }
-}
-
-function status(w: WordDTO) {
-  return w.isNew ? { label: 'New', variant: 'outline' as const } : { label: 'Learned', variant: 'default' as const }
+function confirmDelete() {
+  const pending = pendingDelete.value
+  if (pending) void run(pending.run)
 }
 
 function updateLeech(w: WordDTO) {
   if (!words.value) return
   words.value = words.value.map(x => (x.id === w.id ? w : x))
-  refreshDeck()
+  void refreshDeck()
 }
 </script>
 
 <template>
   <div v-if="deck" class="space-y-6">
     <div class="space-y-3">
-      <NuxtLink to="/" class="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeftIcon class="size-3.5" /> All decks
-      </NuxtLink>
+      <BackLink to="/">
+        All decks
+      </BackLink>
       <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 class="text-2xl font-semibold tracking-tight">
@@ -151,7 +124,7 @@ function updateLeech(w: WordDTO) {
             aria-label="Reload"
             title="Reload"
             :disabled="reloading"
-            @click="reload"
+            @click="runReload(refresh)"
           >
             <RefreshCwIcon :class="{ 'animate-spin': reloading }" />
           </Button>
@@ -182,16 +155,16 @@ function updateLeech(w: WordDTO) {
               <TableRow v-for="w in words" :key="w.id" class="cursor-pointer" @click="selected = w">
                 <TableCell class="font-medium">
                   {{ w.term }}
-                  <FlameIcon v-if="w.leech" class="ml-1 inline size-3.5 text-orange-500" />
+                  <FlameIcon v-if="w.leech" class="ml-1 inline size-3.5 text-orange-500" aria-label="Leech" />
                 </TableCell>
                 <TableCell>{{ w.translation }}</TableCell>
                 <TableCell>
-                  <Badge :variant="status(w).variant">
-                    {{ status(w).label }}
+                  <Badge :variant="w.isNew ? 'outline' : 'default'">
+                    {{ w.isNew ? 'New' : 'Learned' }}
                   </Badge>
                 </TableCell>
                 <TableCell class="text-right text-muted-foreground">
-                  {{ w.due ? new Date(w.due).toLocaleDateString() : '' }}
+                  {{ formatDate(w.due) }}
                 </TableCell>
                 <TableCell class="text-right">
                   <Button variant="ghost" size="icon" :aria-label="`Delete ${w.term}`" @click.stop="askDeleteWord(w)">
@@ -220,23 +193,16 @@ function updateLeech(w: WordDTO) {
           No leeches. Nothing is eating your review time.
         </p>
       </TabsContent>
-
     </Tabs>
 
-    <AlertDialog v-model:open="confirmOpen">
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{{ pendingDelete?.title }}</AlertDialogTitle>
-          <AlertDialogDescription>{{ pendingDelete?.description }}</AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction variant="destructive" @click="confirmDelete">
-            Delete
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <ConfirmDialog
+      v-model:open="confirmOpen"
+      :title="pendingDelete?.title ?? ''"
+      :description="pendingDelete?.description ?? ''"
+      confirm-label="Delete"
+      destructive
+      @confirm="confirmDelete"
+    />
 
     <WordDialog :word="selected" @close="selected = null" @changed="refresh" />
   </div>

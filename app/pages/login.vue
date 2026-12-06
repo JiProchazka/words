@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import LoginForm from '@/components/LoginForm.vue'
-
 definePageMeta({ layout: 'blank' })
 useHead({ title: 'Login' })
 

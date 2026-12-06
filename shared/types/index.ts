@@ -49,8 +49,15 @@ export interface ReviewResult {
   newlyLeech: boolean
 }
 
+/** An AI-written situation and the question the learner answers with a whole sentence. */
+export interface Scenario {
+  situation: string
+  question: string
+}
+
 export interface ScenarioEvaluation {
   verdict: 'correct' | 'almost' | 'wrong'
+  /** Whether the answer counts as right for scheduling: everything but "wrong". */
   correct: boolean
   feedback: string
   corrected: string

@@ -5,7 +5,7 @@ import type { CreatedApiKey } from '#shared/types'
  * working. The key is in this response only; just its hash is stored.
  */
 export default defineEventHandler(async (event): Promise<CreatedApiKey> => {
-  const userId = await requireUserId(event)
+  const userId = requireUserId(event)
   const { key, prefix, hash } = generateApiKey()
   const createdAt = new Date()
   await useDB().insert(tables.userApiKeys)

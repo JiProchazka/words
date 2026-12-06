@@ -1,13 +1,5 @@
 <script setup lang="ts">
 import { ChevronsUpDownIcon, LogOutIcon, SettingsIcon } from '@lucide/vue'
-import { Button } from '@/components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
 
 const user = useSupabaseUser()
 const supabase = useSupabaseClient()
