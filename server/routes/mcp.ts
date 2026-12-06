@@ -83,7 +83,67 @@ function buildServer(userId: string): McpServer {
     return text(`Could not add "${term}": no translation was given and ${r.aiError ?? 'the AI could not provide one'}.`, true)
   })
 
+  server.registerTool('list_words', {
+    title: 'List words in a deck',
+    description: 'List the words of a deck with their ids, translations and notes. Use it to find the wordId that update_word and delete_word need.',
+    inputSchema: {
+      deckId: z.number().int().describe('Deck id from list_decks'),
+      search: z.string().trim().optional().describe('Only words whose term or translation contains this text'),
+    },
+    annotations: { readOnlyHint: true },
+  }, async ({ deckId, search }) => {
+    const deck = (await userDecks()).find(d => d.id === deckId)
+    if (!deck) return text(`There is no deck with id ${deckId}. Call list_decks to see the existing ones.`, true)
+    const needle = search?.toLowerCase()
+    const words = (await loadWords(deck.id))
+      .filter(w => !needle || w.term.toLowerCase().includes(needle) || w.translation.toLowerCase().includes(needle))
+    const rows = words.map(w => `${w.id}: ${w.term} = ${w.translation}${w.note ? ` (${w.note})` : ''}`)
+    return text(rows.length ? rows.join('\n') : `No words${needle ? ' match' : ''} in "${deck.name}".`)
+  })
+
+  server.registerTool('update_word', {
+    title: 'Edit a word',
+    description: 'Change the term, translation or note of an existing word. Only the fields you pass are changed; pass an empty string as note to clear it. Get wordId from list_words. Do not guess it.',
+    inputSchema: {
+      wordId: z.number().int().describe('Word id from list_words'),
+      term: z.string().trim().min(1).optional().describe('New term'),
+      translation: z.string().trim().min(1).optional().describe('New translation'),
+      note: z.string().trim().optional().describe('New note; empty string clears it'),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+  }, async ({ wordId, term, translation, note }) => {
+    const word = await findWord(userId, wordId)
+    if (!word) return text(`There is no word with id ${wordId}. Call list_words to find it.`, true)
+    const changes = {
+      ...(term !== undefined && { term }),
+      ...(translation !== undefined && { translation }),
+      ...(note !== undefined && { note: note || null }),
+    }
+    if (!Object.keys(changes).length) return text('Nothing to change: pass term, translation or note.', true)
+    await useDB().update(tables.words).set(changes).where(eq(tables.words.id, word.id))
+    return text(`Updated word ${word.id}: ${changes.term ?? word.term} = ${changes.translation ?? word.translation}.`)
+  })
+
+  server.registerTool('delete_word', {
+    title: 'Delete a word',
+    description: 'Permanently delete a word and its review history. Only use this when the user explicitly asks for it. Get wordId from list_words. Do not guess it.',
+    inputSchema: {
+      wordId: z.number().int().describe('Word id from list_words'),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
+  }, async ({ wordId }) => {
+    const word = await findWord(userId, wordId)
+    if (!word) return text(`There is no word with id ${wordId}. Call list_words to find it.`, true)
+    await useDB().delete(tables.words).where(eq(tables.words.id, word.id))
+    return text(`Deleted "${word.term}" (${word.id}).`)
+  })
+
   return server
+}
+
+/** One of the user's words, or null (also for another user's word). */
+async function findWord(userId: string, id: number) {
+  return getWordRowOr404(userId, id).catch(() => null)
 }
 
 export default defineEventHandler(async (event) => {
