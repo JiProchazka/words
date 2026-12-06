@@ -16,6 +16,9 @@ const securityHeaders = {
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
   modules: ['@nuxt/eslint', '@nuxt/icon/module', 'shadcn-nuxt', '@vueuse/nuxt', '@nuxtjs/supabase'],
+  // Components are grouped in folders by feature but keep their plain names: <PlanCard>, not <DeckPlanCard>.
+  // The ui folder is left out here because shadcn-nuxt registers it.
+  components: [{ path: '~/components', pathPrefix: false, ignore: ['ui/**'] }],
   devtools: { enabled: true },
   app: {
     pageTransition: { name: 'page', mode: 'out-in' },
