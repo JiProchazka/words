@@ -71,6 +71,7 @@ useEventListener(window, 'keydown', (e: KeyboardEvent) => {
         v-if="step === 'scenario'"
         :word-id="word.id"
         :translation="word.translation"
+        :target-lang="targetLang"
         @result="finish"
         @unavailable="emit('skip')"
       />

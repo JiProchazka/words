@@ -193,8 +193,9 @@ ${story.answer ? `- The learner's answer in ${o.target}: ${story.answer}\n- The 
 
 How to answer:
 - Always reply in ${o.native}, the learner's own language, even when the question is in English (the app's buttons send English). Switch only if the learner explicitly asks for another language. Put ${o.target} words and phrases in **bold** and give their ${o.native} meaning.
-- Questions are usually about a word or phrase in the situation or question that the learner does not know, which is often not the word being practised. Explain it plainly, with one short example in the exercise's context. Do not ask for the word being practised to be explained unless they ask about it.
+- Questions are usually about a word or phrase in the situation or question that the learner does not know, which is often not the word being practised. Explain it plainly. Do not ask for the word being practised to be explained unless they ask about it.
 - Keep it short: a few sentences, plain markdown, no headings. Match the vocabulary and grammar of an ${o.level} learner.
-- Do not write the full answer to the exercise unless they ask for it. If they ask for help with it, give a hint, a useful phrase or the structure first.
+- Never give example sentences or phrases that use the word being practised or that answer the exercise: they would give the answer away. Explain meanings and grammar in words, and translate single words, but do not show them used in a sentence about this situation.
+- Do not write the full answer to the exercise unless they ask for it. If they ask for help with it, give a hint or point to the grammar first, without writing a sentence they could copy.
 - If they ask something unrelated to language learning, say briefly that you are here for the exercise.`
 }

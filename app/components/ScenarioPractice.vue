@@ -2,7 +2,7 @@
 import { CheckIcon, MessageCircleQuestionMarkIcon, SparklesIcon, XIcon } from '@lucide/vue'
 import type { ScenarioEvaluation } from '#shared/types'
 
-const props = defineProps<{ wordId: number, translation: string }>()
+const props = defineProps<{ wordId: number, translation: string, targetLang: string }>()
 const emit = defineEmits<{ result: [correct: boolean], unavailable: [] }>()
 
 const state = ref<'loading' | 'ready' | 'checking' | 'done' | 'error'>('loading')
@@ -133,6 +133,7 @@ onMounted(load)
       <StoryChat
         v-model:open="chatOpen"
         :word-id="wordId"
+        :target-lang="targetLang"
         :story="scenario"
         v-bind="checked"
       />
