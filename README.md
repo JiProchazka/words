@@ -38,13 +38,16 @@ The AI parts are translations, notes, mnemonics, the "what do I confuse it with"
 
 ## MCP server
 
-A small MCP server lets an AI client add words. It is served by the app itself at `POST /mcp` (Streamable HTTP, stateless).
+A small MCP server lets an AI client add, edit and delete words. It is served by the app itself at `POST /mcp` (Streamable HTTP, stateless).
 
 - **API key:** every user creates their own key on the Settings page (one key per user; creating a new one replaces it). The key is shown once, and only its hash is stored. Send it as `Authorization: Bearer <key>` (or `x-api-key`). The key identifies the user, so the endpoint only lists, creates and fills that user's decks. A missing or wrong key answers 401.
 - **Tools:**
   - `list_decks`: ids, names and word counts.
   - `create_deck`: creates a deck (Slovenian from Czech). Only when the user asks for a new one.
   - `add_word`: adds a word to a deck. `deckId` is required: if it is missing the tool adds nothing and tells the client to ask the user which deck to use, or whether to create a new one. Without a translation the AI provides it; `enrich` also adds a note.
+  - `list_words`: the words of a deck with their ids (optionally filtered by text); use it to find the id to edit or delete.
+  - `update_word`: changes the term, translation and/or note of a word (only the fields passed).
+  - `delete_word`: permanently deletes a word and its review history. Only when the user asks.
 
 Example client config (Claude Code):
 
