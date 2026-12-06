@@ -41,12 +41,21 @@ async function submit() {
       <form class="space-y-4" @submit.prevent="submit">
         <div class="space-y-2">
           <Label for="deck-name">Name</Label>
-          <Input id="deck-name" v-model="form.name" placeholder="Slovenian basics" required autofocus />
+          <Input id="deck-name" v-model="form.name" placeholder="Basics" required autofocus />
         </div>
         <div class="grid grid-cols-2 gap-4">
           <div class="space-y-2">
             <Label for="deck-target">I am learning</Label>
-            <Input id="deck-target" :model-value="languageLabel(form.targetLang)" readonly />
+            <Select v-model="form.targetLang">
+              <SelectTrigger id="deck-target" class="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem v-for="l in LEARNABLE_LANGUAGES" :key="l.code" :value="l.code">
+                  {{ l.label }}
+                </SelectItem>
+              </SelectContent>
+            </Select>
           </div>
           <div class="space-y-2">
             <Label for="deck-native">My language</Label>

@@ -111,7 +111,7 @@ Write a small real-life scenario in ${o.native}, roughly set in ${setting}, wher
 
 The scenario should create a concrete need, for example a small problem, a purchase, a request or a piece of news to share, and the question should then be of the form "How would you ask / tell / say ...?" in ${o.native}.
 
-Rules: write the situation (1-2 sentences, second person) and the question (1 sentence) in ${o.native}. Never write the ${o.target} word or any ${o.target} text. The task is one sentence the learner can say.
+Rules: write the situation (1-2 sentences, second person) and the question (1 sentence) in ${o.native}, the learner's own language. The learner will answer in ${o.target}. Never write the ${o.target} word or any ${o.target} text. The task is one sentence the learner can say.
 
 Return {"situation": "...", "question": "..."}.`,
   )
