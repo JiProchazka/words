@@ -56,3 +56,15 @@ export interface ScenarioEvaluation {
   corrected: string
   modelAnswer: string
 }
+
+export interface ApiKeyStatus {
+  exists: boolean
+  /** First characters of the key, to tell which one is active. The key itself is never stored. */
+  prefix: string | null
+  createdAt: number | null
+}
+
+export interface CreatedApiKey extends ApiKeyStatus {
+  /** The full key. Returned once, when it is created. */
+  key: string
+}

@@ -29,6 +29,13 @@
       "when": 1796539975183,
       "tag": "0003_deck_owner",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796540374409,
+      "tag": "0004_user_api_keys",
+      "breakpoints": true
     }
   ]
 }

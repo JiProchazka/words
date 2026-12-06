@@ -1,4 +1,3 @@
-import { createHash, timingSafeEqual } from 'node:crypto'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
 import { eq } from 'drizzle-orm'
@@ -6,18 +5,19 @@ import { z } from 'zod'
 
 /**
  * A small MCP server (Streamable HTTP) at POST /mcp.
- * Every request must carry the key from MCP_API_KEY (.env):
+ * Every request must carry a user's API key (created on the Settings page):
  *   Authorization: Bearer <key>     (or  x-api-key: <key>)
- * It has no login, so it acts as the one user named by MCP_USER_ID (.env): it only sees and creates that user's decks.
+ * The key identifies the user, so a request only sees and creates that user's decks.
  */
 
-const sha = (s: string) => createHash('sha256').update(s).digest()
-
-function authorised(event: Parameters<typeof getHeader>[0], key: string): boolean {
+/** The user a request's API key belongs to, or null. Only the key's hash is stored. */
+async function userForKey(event: Parameters<typeof getHeader>[0]): Promise<string | null> {
   const bearer = getHeader(event, 'authorization')?.match(/^Bearer\s+(.+)$/i)?.[1]
   const given = (bearer ?? getHeader(event, 'x-api-key') ?? '').trim()
-  // hash both sides so the comparison has equal length and constant time
-  return timingSafeEqual(sha(given), sha(key))
+  if (!given) return null
+  const [row] = await useDB().select({ userId: tables.userApiKeys.userId }).from(tables.userApiKeys)
+    .where(eq(tables.userApiKeys.keyHash, hashApiKey(given)))
+  return row?.userId ?? null
 }
 
 const text = (t: string, isError = false) => ({ content: [{ type: 'text' as const, text: t }], ...(isError ? { isError: true } : {}) })
@@ -87,18 +87,10 @@ function buildServer(userId: string): McpServer {
 }
 
 export default defineEventHandler(async (event) => {
-  const key = process.env.MCP_API_KEY?.trim()
-  if (!key) {
-    throw createError({ statusCode: 503, statusMessage: 'MCP is disabled: set MCP_API_KEY in .env and restart the server.' })
-  }
-  if (!authorised(event, key)) {
+  const userId = await userForKey(event)
+  if (!userId) {
     setResponseHeader(event, 'WWW-Authenticate', 'Bearer realm="words"')
-    throw createError({ statusCode: 401, statusMessage: 'Missing or wrong API key.' })
-  }
-
-  const userId = process.env.MCP_USER_ID?.trim()
-  if (!userId || !z.string().uuid().safeParse(userId).success) {
-    throw createError({ statusCode: 503, statusMessage: 'MCP is disabled: set MCP_USER_ID in .env to the Supabase user id that owns the decks, and restart the server.' })
+    throw createError({ statusCode: 401, statusMessage: 'Missing or wrong API key. Create one on the Settings page.' })
   }
 
   // Stateless: a fresh server and transport per request, plain JSON responses.
