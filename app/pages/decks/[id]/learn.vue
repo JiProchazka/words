@@ -24,6 +24,17 @@ const currentWord = computed(() => (current.value ? words.get(current.value.word
 const pct = computed(() => (order.value.length ? (position.value / order.value.length) * 100 : 0))
 const caption = computed(() => (currentWord.value?.isNew ? 'New word' : 'Review'))
 
+// Enter leaves the finished session; the short delay keeps the Enter that finished the last card from also leaving.
+let doneAt = 0
+watch(phase, (p) => {
+  if (p === 'done') doneAt = Date.now()
+})
+useEventListener(window, 'keydown', (e: KeyboardEvent) => {
+  if (e.key !== 'Enter' || e.repeat || phase.value !== 'done' || Date.now() - doneAt < 250) return
+  e.preventDefault()
+  navigateTo(`/decks/${id}`)
+})
+
 async function load() {
   phase.value = 'loading'
   try {
@@ -156,7 +167,7 @@ onMounted(load)
         </Alert>
         <Button as-child>
           <NuxtLink :to="`/decks/${id}`">
-            Back to the deck
+            Back to the deck <kbd class="ml-1 rounded bg-primary-foreground/20 px-1 text-xs">Enter</kbd>
           </NuxtLink>
         </Button>
       </CardContent>
