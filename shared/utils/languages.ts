@@ -16,3 +16,8 @@ export const NATIVE_LANG = 'cs-CZ'
 export function languageLabel(code: string): string {
   return LANGUAGES.find(l => l.code === code)?.label ?? code
 }
+
+/** CEFR levels, lowest first. */
+export const LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const
+export type Level = typeof LEVELS[number]
+export const DEFAULT_LEVEL: Level = 'A1'

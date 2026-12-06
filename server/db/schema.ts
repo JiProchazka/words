@@ -1,4 +1,4 @@
-import { boolean, index, integer, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
+import { boolean, index, integer, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 
 const id = () => integer('id').primaryKey().generatedAlwaysAsIdentity()
 const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
@@ -11,7 +11,7 @@ export const decks = pgTable('decks', {
   /** YYYY-MM-DD, local date. */
   deadline: text('deadline'),
   createdAt: createdAt(),
-})
+}).enableRLS()
 
 export const words = pgTable('words', {
   id: id(),
@@ -27,7 +27,7 @@ export const words = pgTable('words', {
   failures: integer('failures').notNull().default(0),
   leech: boolean('leech').notNull().default(false),
   createdAt: createdAt(),
-}, t => [index('words_deck_idx').on(t.deckId), index('words_due_idx').on(t.due)])
+}, t => [index('words_deck_idx').on(t.deckId), index('words_due_idx').on(t.due)]).enableRLS()
 
 export const reviews = pgTable('reviews', {
   id: id(),
@@ -35,4 +35,13 @@ export const reviews = pgTable('reviews', {
   format: text('format').notNull(),
   correct: boolean('correct').notNull(),
   at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
-})
+}).enableRLS()
+
+/** A user's CEFR level (A1..C2) for one language. A missing row means A1. */
+export const userLanguageLevels = pgTable('user_language_levels', {
+  /** Supabase auth user id. */
+  userId: uuid('user_id').notNull(),
+  lang: text('lang').notNull(),
+  level: text('level').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, t => [primaryKey({ columns: [t.userId, t.lang] })]).enableRLS()
