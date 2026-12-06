@@ -4,6 +4,9 @@ import * as schema from '../db/schema'
 
 export const tables = schema
 
+export type DeckRow = typeof schema.decks.$inferSelect
+export type WordRow = typeof schema.words.$inferSelect
+
 type DB = ReturnType<typeof createDb>
 
 function createDb() {

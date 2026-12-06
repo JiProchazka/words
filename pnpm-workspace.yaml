@@ -1,6 +1,7 @@
+# Which dependencies may run install scripts. better-sqlite3 is an optional peer of the tooling and is not used.
 allowBuilds:
-  better-sqlite3: set this to true or false
-  esbuild: set this to true or false
+  better-sqlite3: false
+  esbuild: true
 minimumReleaseAgeExclude:
   - '@lucide/vue@1.88.0'
   - '@vue/language-core@3.4.0'

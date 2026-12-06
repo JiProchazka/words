@@ -9,44 +9,33 @@ const open = computed({
   set: (v) => { if (!v) emit('close') },
 })
 
-const local = ref<WordDTO | null>(null)
-const busy = ref(false)
 const form = reactive({ term: '', translation: '', note: '' })
-
 watch(() => props.word, (w) => {
-  local.value = w
   if (w) Object.assign(form, { term: w.term, translation: w.translation, note: w.note ?? '' })
 }, { immediate: true })
 
-async function save() {
-  if (!local.value) return
-  busy.value = true
-  try {
-    local.value = await $fetch<WordDTO>(`/api/words/${local.value.id}`, {
-      method: 'PATCH',
-      body: { term: form.term, translation: form.translation, note: form.note || null },
-    })
-    emit('changed')
-    emit('close')
-  }
-  catch (e) {
-    toastError(e)
-  }
-  finally {
-    busy.value = false
-  }
-}
+const { busy, run } = useAction()
+
+const save = () => run(async () => {
+  if (!props.word) return
+  await $fetch(`/api/words/${props.word.id}`, {
+    method: 'PATCH',
+    body: { term: form.term, translation: form.translation, note: form.note || null },
+  })
+  emit('changed')
+  emit('close')
+})
 </script>
 
 <template>
   <Dialog v-model:open="open">
-    <DialogContent v-if="local" class="sm:max-w-xl">
+    <DialogContent v-if="word" class="sm:max-w-xl">
       <DialogHeader>
-        <DialogTitle>{{ local.term }}</DialogTitle>
+        <DialogTitle>{{ word.term }}</DialogTitle>
         <DialogDescription>
-          {{ local.isNew ? 'New' : 'Learned' }}
-          <template v-if="local.failures">
-            · failed {{ local.failures }}×
+          {{ word.isNew ? 'New' : 'Learned' }}
+          <template v-if="word.failures">
+            · failed {{ word.failures }}×
           </template>
         </DialogDescription>
       </DialogHeader>
@@ -54,17 +43,17 @@ async function save() {
       <form class="space-y-3" @submit.prevent="save">
         <div class="grid grid-cols-2 gap-3">
           <div class="space-y-1.5">
-            <Label>Word</Label>
-            <Input v-model="form.term" />
+            <Label for="word-term">Word</Label>
+            <Input id="word-term" v-model="form.term" maxlength="200" required />
           </div>
           <div class="space-y-1.5">
-            <Label>Translation</Label>
-            <Input v-model="form.translation" />
+            <Label for="word-translation">Translation</Label>
+            <Input id="word-translation" v-model="form.translation" maxlength="200" required />
           </div>
         </div>
         <div class="space-y-1.5">
-          <Label>Note</Label>
-          <Input v-model="form.note" placeholder="Cognates, etymology, a hook" />
+          <Label for="word-note">Note</Label>
+          <Input id="word-note" v-model="form.note" maxlength="1000" placeholder="Cognates, etymology, a hook" />
         </div>
         <Button type="submit" size="sm" :disabled="busy">
           Save

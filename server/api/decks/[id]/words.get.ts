@@ -1,4 +1,6 @@
-export default defineEventHandler(async (event) => {
-  const deck = await getDeckOr404(await requireUserId(event), paramId(event))
+import type { WordDTO } from '#shared/types'
+
+export default defineEventHandler(async (event): Promise<WordDTO[]> => {
+  const deck = await getDeckOr404(requireUserId(event), paramId(event))
   return loadWords(deck.id)
 })

@@ -14,47 +14,41 @@ const answered = ref(false)
 const correct = ref(false)
 const revealed = ref(false)
 const chatOpen = ref(false)
-let answeredAt = 0
-let revealedAt = 0
+const sinceAnswered = useKeyPause()
+const sinceRevealed = useKeyPause()
 
 function finish(ok: boolean) {
   if (answered.value) return
   answered.value = true
   correct.value = ok
-  answeredAt = Date.now()
+  sinceAnswered.restart()
   emit('answer', ok)
 }
 
 function reveal() {
   revealed.value = true
-  revealedAt = Date.now()
+  sinceRevealed.restart()
 }
 
-useEventListener(window, 'keydown', (e: KeyboardEvent) => {
-  if (e.repeat) return
-  // Typing in a dialog (the story's side chat) must not answer or skip the card behind it.
-  if ((e.target as HTMLElement | null)?.closest?.('[role="dialog"]')) return
-  const recallOpen = props.step === 'recall' && revealed.value && !answered.value
-  if (e.key === 'Enter') {
+/** The recall answer is showing and waits for "I knew it" or "I didn't". */
+const judging = () => props.step === 'recall' && revealed.value && !answered.value && sinceRevealed.over()
+
+useCardKeys({
+  Enter: () => {
     if (answered.value) {
-      if (Date.now() - answeredAt > 250) {
-        e.preventDefault()
-        emit('next')
-      }
+      if (!sinceAnswered.over()) return false
+      emit('next')
     }
-    else if (props.step === 'recall' && !revealed.value) {
-      e.preventDefault()
-      reveal()
-    }
-    else if (recallOpen && Date.now() - revealedAt > 250) {
-      e.preventDefault()
-      finish(true)
-    }
-  }
-  else if (e.key === 'Escape' && recallOpen && Date.now() - revealedAt > 250) {
-    e.preventDefault()
+    else if (props.step === 'recall' && !revealed.value) reveal()
+    else if (judging()) finish(true)
+    else return false
+    return true
+  },
+  Escape: () => {
+    if (!judging()) return false
     finish(false)
-  }
+    return true
+  },
 })
 </script>
 
@@ -93,7 +87,7 @@ useEventListener(window, 'keydown', (e: KeyboardEvent) => {
 
         <div>
           <Button v-if="!revealed" @click="reveal">
-            Show answer <kbd class="ml-1 rounded bg-primary-foreground/20 px-1 text-xs">Enter</kbd>
+            Show answer <KeyHint>Enter</KeyHint>
           </Button>
           <template v-else>
             <p class="mb-4 text-2xl font-semibold">
@@ -101,22 +95,17 @@ useEventListener(window, 'keydown', (e: KeyboardEvent) => {
             </p>
             <div v-if="!answered" class="flex gap-2">
               <Button @click="finish(true)">
-                <CheckIcon /> I knew it <kbd class="ml-1 rounded bg-primary-foreground/20 px-1 text-xs">Enter</kbd>
+                <CheckIcon /> I knew it <KeyHint>Enter</KeyHint>
               </Button>
               <Button variant="outline" @click="finish(false)">
-                <XIcon /> I didn't <kbd class="ml-1 rounded bg-muted px-1 text-xs">Esc</kbd>
+                <XIcon /> I didn't <KeyHint muted>Esc</KeyHint>
               </Button>
             </div>
           </template>
         </div>
       </template>
 
-      <div v-if="answered" class="space-y-4 rounded-lg border p-4" :class="correct ? 'border-green-600/40 bg-green-600/5' : 'border-destructive/40 bg-destructive/5'">
-        <p class="flex items-center gap-2 font-medium">
-          <CheckIcon v-if="correct" class="size-4 text-green-600" />
-          <XIcon v-else class="size-4 text-destructive" />
-          {{ correct ? 'Correct' : 'Not quite' }}
-        </p>
+      <VerdictPanel v-if="answered" :verdict="correct ? 'correct' : 'wrong'" :title="correct ? 'Correct' : 'Not quite'" class="space-y-4">
         <p class="text-lg">
           <strong>{{ word.term }}</strong> <span class="text-muted-foreground">= {{ word.translation }}</span>
         </p>
@@ -138,9 +127,9 @@ useEventListener(window, 'keydown', (e: KeyboardEvent) => {
           </div>
         </template>
         <Button @click="emit('next')">
-          Continue <kbd class="ml-1 rounded bg-primary-foreground/20 px-1 text-xs">Enter</kbd>
+          Continue <KeyHint>Enter</KeyHint>
         </Button>
-      </div>
+      </VerdictPanel>
     </CardContent>
   </Card>
 </template>

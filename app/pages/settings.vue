@@ -1,13 +1,4 @@
 <script setup lang="ts">
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import {
-  Stepper,
-  StepperIndicator,
-  StepperItem,
-  StepperSeparator,
-  StepperTrigger,
-} from '@/components/ui/stepper'
-
 useHead({ title: 'Settings' })
 
 const { data: levels } = await useFetch('/api/settings/levels')
@@ -43,7 +34,7 @@ async function setLevel(lang: string, step: number | undefined) {
 
     <Card>
       <CardHeader>
-        <CardTitle>Level per Language</CardTitle>
+        <CardTitle>Level per language</CardTitle>
         <CardDescription>
           Pick the level you are at for each language you can learn.
         </CardDescription>

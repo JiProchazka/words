@@ -4,28 +4,19 @@ import { PlusIcon } from '@lucide/vue'
 const emit = defineEmits<{ created: [id: number] }>()
 
 const open = ref(false)
-const busy = ref(false)
 const form = reactive({ name: '', targetLang: TARGET_LANG, nativeLang: NATIVE_LANG, deadline: '' })
+const { busy, run } = useAction()
 
-async function submit() {
-  busy.value = true
-  try {
-    const deck = await $fetch('/api/decks', {
-      method: 'POST',
-      body: { ...form, deadline: form.deadline || null },
-    })
-    open.value = false
-    form.name = ''
-    form.deadline = ''
-    emit('created', deck.id)
-  }
-  catch (e) {
-    toastError(e)
-  }
-  finally {
-    busy.value = false
-  }
-}
+const submit = () => run(async () => {
+  const deck = await $fetch('/api/decks', {
+    method: 'POST',
+    body: { ...form, deadline: form.deadline || null },
+  })
+  open.value = false
+  form.name = ''
+  form.deadline = ''
+  emit('created', deck.id)
+})
 </script>
 
 <template>
@@ -41,7 +32,7 @@ async function submit() {
       <form class="space-y-4" @submit.prevent="submit">
         <div class="space-y-2">
           <Label for="deck-name">Name</Label>
-          <Input id="deck-name" v-model="form.name" placeholder="Basics" required autofocus />
+          <Input id="deck-name" v-model="form.name" placeholder="Basics" maxlength="80" required autofocus />
         </div>
         <div class="grid grid-cols-2 gap-4">
           <div class="space-y-2">
@@ -66,7 +57,7 @@ async function submit() {
           <Label for="deck-deadline">Deadline (optional)</Label>
           <Input id="deck-deadline" v-model="form.deadline" type="date" />
           <p class="text-xs text-muted-foreground">
-            With a deadline the app works out how many new words you need each day, and tells you if that is not realistic.
+            The deck shows how many days are left until then.
           </p>
         </div>
         <DialogFooter>

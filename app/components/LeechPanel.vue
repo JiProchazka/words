@@ -5,31 +5,30 @@ import type { WordDTO } from '#shared/types'
 const props = defineProps<{ word: WordDTO, compact?: boolean }>()
 const emit = defineEmits<{ updated: [word: WordDTO] }>()
 
-const busy = ref<string | null>(null)
+const mnemonicId = useId()
 const mnemonic = ref(props.word.mnemonic ?? '')
 watch(() => props.word.mnemonic, v => (mnemonic.value = v ?? ''))
 
-async function run<T extends WordDTO>(key: string, fn: () => Promise<T>) {
-  busy.value = key
-  try {
-    emit('updated', await fn())
-  }
-  catch (e) {
-    toastError(e)
-  }
-  finally {
-    busy.value = null
-  }
+const { busy, run } = useAction()
+/** Which of the two AI buttons is working, for its label. */
+const generating = ref<'mnemonic' | 'contrast' | null>(null)
+
+async function save(request: () => Promise<WordDTO>) {
+  const word = await run(request)
+  if (word) emit('updated', word)
 }
 
-const generate = (kind: 'mnemonic' | 'contrast') =>
-  run(kind, () => $fetch<WordDTO>(`/api/words/${props.word.id}/generate`, { method: 'POST', body: { kind } }))
+async function generate(kind: 'mnemonic' | 'contrast') {
+  generating.value = kind
+  await save(() => $fetch<WordDTO>(`/api/words/${props.word.id}/generate`, { method: 'POST', body: { kind } }))
+  generating.value = null
+}
 
 const saveMnemonic = () =>
-  run('save', () => $fetch<WordDTO>(`/api/words/${props.word.id}`, { method: 'PATCH', body: { mnemonic: mnemonic.value || null } }))
+  save(() => $fetch<WordDTO>(`/api/words/${props.word.id}`, { method: 'PATCH', body: { mnemonic: mnemonic.value || null } }))
 
 const resolve = () =>
-  run('resolve', () => $fetch<WordDTO>(`/api/words/${props.word.id}/resolve-leech`, { method: 'POST' }))
+  save(() => $fetch<WordDTO>(`/api/words/${props.word.id}/resolve-leech`, { method: 'POST' }))
 </script>
 
 <template>
@@ -45,29 +44,31 @@ const resolve = () =>
     </div>
 
     <div class="space-y-1.5">
-      <Label>Mnemonic</Label>
-      <Textarea v-model="mnemonic" rows="2" placeholder="A picture or story that ties the sound to the meaning" />
+      <Label :for="mnemonicId">Mnemonic</Label>
+      <Textarea :id="mnemonicId" v-model="mnemonic" rows="2" maxlength="1000" placeholder="A picture or story that ties the sound to the meaning" />
       <div class="flex gap-2">
-        <Button size="sm" variant="secondary" :disabled="busy !== null" @click="generate('mnemonic')">
-          <SparklesIcon /> {{ busy === 'mnemonic' ? 'Thinking…' : 'Suggest one' }}
+        <Button size="sm" variant="secondary" :disabled="busy" @click="generate('mnemonic')">
+          <SparklesIcon /> {{ generating === 'mnemonic' ? 'Thinking…' : 'Suggest one' }}
         </Button>
-        <Button size="sm" variant="outline" :disabled="busy !== null || mnemonic === (word.mnemonic ?? '')" @click="saveMnemonic">
+        <Button size="sm" variant="outline" :disabled="busy || mnemonic === (word.mnemonic ?? '')" @click="saveMnemonic">
           Save
         </Button>
       </div>
     </div>
 
     <div class="space-y-1.5">
-      <Label>Mix-up</Label>
+      <p class="font-medium">
+        Mix-up
+      </p>
       <p v-if="word.contrast" class="rounded-md bg-muted p-2">
         {{ word.contrast }}
       </p>
-      <Button size="sm" variant="secondary" :disabled="busy !== null" @click="generate('contrast')">
-        <SparklesIcon /> {{ busy === 'contrast' ? 'Thinking…' : word.contrast ? 'Try another' : 'What do I confuse it with?' }}
+      <Button size="sm" variant="secondary" :disabled="busy" @click="generate('contrast')">
+        <SparklesIcon /> {{ generating === 'contrast' ? 'Thinking…' : word.contrast ? 'Try another' : 'What do I confuse it with?' }}
       </Button>
     </div>
 
-    <Button size="sm" variant="outline" :disabled="busy !== null" @click="resolve">
+    <Button size="sm" variant="outline" :disabled="busy" @click="resolve">
       <CheckIcon /> This word is sorted, stop flagging it
     </Button>
   </div>

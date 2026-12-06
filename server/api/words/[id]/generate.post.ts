@@ -1,41 +1,34 @@
 import { and, eq, ne } from 'drizzle-orm'
 import { z } from 'zod'
+import type { WordDTO } from '#shared/types'
 import { levenshtein } from '#shared/utils/text'
 
 const Body = z.object({
   kind: z.enum(['mnemonic', 'contrast']),
 })
 
-export default defineEventHandler(async (event) => {
-  const id = paramId(event)
-  const { kind } = await readValidatedBody(event, Body.parse)
-  const userId = await requireUserId(event)
-  const word = await getWordOr404(userId, id)
-  const deck = await getDeckOr404(userId, word.deckId)
-  const db = useDB()
-  const target = languageLabel(deck.targetLang)
-  const native = languageLabel(deck.nativeLang)
-  const system = `You are a vocabulary coach for a ${native} speaker learning ${target}.`
+/** How many of the deck's most similar-looking words the AI gets to pick the mix-up from. */
+const CONTRAST_CANDIDATES = 12
 
-  const others = await db.select().from(tables.words)
-    .where(and(eq(tables.words.deckId, deck.id), ne(tables.words.id, id)))
+/** Let the AI write a mnemonic for a word, or explain which word it gets mixed up with. */
+export default defineEventHandler(async (event): Promise<WordDTO> => {
+  const { kind } = await readValidatedBody(event, Body.parse)
+  const { userId, word, prompt } = await loadWordPrompt(event)
 
   if (kind === 'mnemonic') {
-    const res = await askJson<{ mnemonic: string }>(system, `Write a vivid, short mnemonic in ${native} that links how the ${target} word "${word.term}" sounds or looks to its meaning "${word.translation}". Two sentences at most. Return {"mnemonic": "..."}.`)
-    if (res.mnemonic) await db.update(tables.words).set({ mnemonic: res.mnemonic }).where(eq(tables.words.id, id))
+    const mnemonic = await generateMnemonic(prompt)
+    return mnemonic ? updateWord(userId, word.id, { mnemonic }) : toWordDTO(word)
   }
 
-  if (kind === 'contrast') {
-    const near = others
-      .map(o => ({ o, d: levenshtein(o.term.toLowerCase(), word.term.toLowerCase()) }))
-      .sort((a, b) => a.d - b.d).slice(0, 12).map(x => `${x.o.term} = ${x.o.translation}`)
-    const res = await askJson<{ confusedWith: string, contrast: string }>(system, `The learner keeps failing the ${target} word "${word.term}" (= ${word.translation}). From this list pick the word they most likely confuse it with (by sound, spelling or meaning), or use a different word you think is the likely culprit:
-${near.join('\n')}
-Then explain in ${native}, in at most three short sentences, how to tell the two apart. Return {"confusedWith": "...", "contrast": "..."}.`)
-    if (res.contrast) {
-      await db.update(tables.words).set({ contrast: `${res.confusedWith}: ${res.contrast}` }).where(eq(tables.words.id, id))
-    }
-  }
-
-  return getWordOr404(userId, id)
+  const others = await useDB().select({ term: tables.words.term, translation: tables.words.translation })
+    .from(tables.words)
+    .where(and(eq(tables.words.deckId, word.deckId), ne(tables.words.id, word.id)))
+  const term = word.term.toLowerCase()
+  const nearest = others
+    .map(other => ({ other, distance: levenshtein(other.term.toLowerCase(), term) }))
+    .sort((a, b) => a.distance - b.distance)
+    .slice(0, CONTRAST_CANDIDATES)
+    .map(x => x.other)
+  const contrast = await generateContrast(prompt, nearest)
+  return contrast ? updateWord(userId, word.id, { contrast }) : toWordDTO(word)
 })

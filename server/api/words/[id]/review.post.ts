@@ -16,23 +16,28 @@ const Body = z.object({
  * missed for scheduling, otherwise as good.
  */
 export default defineEventHandler(async (event): Promise<ReviewResult> => {
-  const id = paramId(event)
-  const userId = await requireUserId(event)
-  const word = await getWordRowOr404(userId, id)
+  const userId = requireUserId(event)
+  const { word } = await getWordWithDeckOr404(userId, paramId(event))
   const body = await readValidatedBody(event, Body.parse)
-  const db = useDB()
 
   const now = new Date()
   const correct = body.recall && body.scenario !== false
-  await db.insert(tables.reviews).values([
-    { wordId: id, format: 'recall', correct: body.recall, at: now },
-    ...(body.scenario === null ? [] : [{ wordId: id, format: 'scenario', correct: body.scenario, at: now }]),
-  ])
-
   const card = review(word.card, correct, now)
   const failures = word.failures + (correct ? 0 : 1)
   const leech = word.leech || failures >= LEECH_AFTER
-  await db.update(tables.words).set({ card: JSON.stringify(card), due: card.due, failures, leech }).where(eq(tables.words.id, id))
 
-  return { word: await getWordOr404(userId, id), newlyLeech: leech && !word.leech }
+  // The review log and the new schedule belong together: both are written, or neither.
+  const updated = await useDB().transaction(async (tx) => {
+    await tx.insert(tables.reviews).values([
+      { wordId: word.id, format: 'recall', correct: body.recall, at: now },
+      ...(body.scenario === null ? [] : [{ wordId: word.id, format: 'scenario', correct: body.scenario, at: now }]),
+    ])
+    const [row] = await tx.update(tables.words)
+      .set({ card: JSON.stringify(card), due: card.due, failures, leech })
+      .where(eq(tables.words.id, word.id))
+      .returning()
+    return row!
+  })
+
+  return { word: toWordDTO(updated), newlyLeech: leech && !word.leech }
 })
