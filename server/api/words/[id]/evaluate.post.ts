@@ -17,6 +17,7 @@ export default defineEventHandler(async (event) => {
     native: languageLabel(deck.nativeLang),
     term: word.term,
     translation: word.translation,
+    level: await getUserLevel(event, deck.targetLang),
     ...body,
   })
   const verdict = r?.verdict === 'correct' || r?.verdict === 'almost' ? r.verdict : 'wrong'
