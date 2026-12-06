@@ -57,13 +57,13 @@ function buildServer(userId: string): McpServer {
 
   server.registerTool('add_word', {
     title: 'Add a word',
-    description: 'Add one word to a vocabulary deck. deckId is required: if the user did not say which deck, call list_decks and ask them (or create_deck if they want a new one). If the translation is left out, the AI fills it in. A word already in the deck is not added twice.',
+    description: 'Add one word to a vocabulary deck. deckId is required: if the user did not say which deck, call list_decks and ask them (or create_deck if they want a new one). If the translation is left out, the AI fills it in. enrich is also required: ask the user whether the AI should generate a note (cognate, etymology or memory hook) for the word, the same as the website does. A word already in the deck is not added twice.',
     inputSchema: {
       term: z.string().trim().min(1).describe('The word in the language being learned'),
       deckId: z.number().int().optional().describe('Deck id from list_decks or create_deck. Do not guess it; ask the user'),
       translation: z.string().trim().optional().describe('Translation into the learner\'s language; leave out to let the AI provide it'),
       note: z.string().trim().optional().describe('Optional note: cognate, etymology or a memory hook'),
-      enrich: z.boolean().optional().describe('Also let the AI add a note on cognates or etymology (default false)'),
+      enrich: z.boolean().optional().describe('Let the server generate a short AI note (cognate, etymology or memory hook) for the word. Do not guess it; ask the user. A note you pass yourself is kept'),
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
   }, async ({ term, translation, note, deckId, enrich }) => {
@@ -77,7 +77,11 @@ function buildServer(userId: string): McpServer {
     const deck = decks.find(d => d.id === deckId)
     if (!deck) return text(`There is no deck with id ${deckId}.${decks.length ? ` Existing decks:\n${list}` : ''} Ask the user which one they mean.`, true)
 
-    const r = await addWords(deck, [{ term, translation, note }], { enrich: enrich ?? false })
+    if (enrich === undefined) {
+      return text(`It was not said whether the AI should generate a note, so "${term}" was NOT added. Ask the user: should the server generate a note (cognate, etymology or memory hook) for this word? Then call add_word again with enrich true or false.`)
+    }
+
+    const r = await addWords(deck, [{ term, translation, note }], { enrich })
     if (r.added) return text(`Added "${term}" to "${deck.name}".${r.aiError ? ` (AI step failed: ${r.aiError})` : ''}`)
     if (r.duplicates) return text(`"${term}" is already in "${deck.name}".`)
     return text(`Could not add "${term}": no translation was given and ${r.aiError ?? 'the AI could not provide one'}.`, true)
@@ -103,25 +107,52 @@ function buildServer(userId: string): McpServer {
 
   server.registerTool('update_word', {
     title: 'Edit a word',
-    description: 'Change the term, translation or note of an existing word. Only the fields you pass are changed; pass an empty string as note to clear it. Get wordId from list_words. Do not guess it.',
+    description: 'Change the term, translation or note of an existing word, and/or let the server (AI) generate the translation or note. Only the fields you pass are changed; pass an empty string as note to clear it. A field you pass yourself is never overwritten by generate. Get wordId from list_words. Do not guess it.',
     inputSchema: {
       wordId: z.number().int().describe('Word id from list_words'),
       term: z.string().trim().min(1).optional().describe('New term'),
       translation: z.string().trim().min(1).optional().describe('New translation'),
       note: z.string().trim().optional().describe('New note; empty string clears it'),
+      generate: z.enum(['note', 'translation', 'both']).optional().describe('Let the server generate this with AI, replacing the current value: the note (cognate, etymology or memory hook), the translation, or both'),
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
-  }, async ({ wordId, term, translation, note }) => {
+  }, async ({ wordId, term, translation, note, generate }) => {
     const word = await findWord(userId, wordId)
     if (!word) return text(`There is no word with id ${wordId}. Call list_words to find it.`, true)
-    const changes = {
+    const changes: Partial<typeof tables.words.$inferInsert> = {
       ...(term !== undefined && { term }),
       ...(translation !== undefined && { translation }),
       ...(note !== undefined && { note: note || null }),
     }
-    if (!Object.keys(changes).length) return text('Nothing to change: pass term, translation or note.', true)
-    await useDB().update(tables.words).set(changes).where(eq(tables.words.id, word.id))
-    return text(`Updated word ${word.id}: ${changes.term ?? word.term} = ${changes.translation ?? word.translation}.`)
+    if (!Object.keys(changes).length && !generate) return text('Nothing to change: pass term, translation, note or generate.', true)
+
+    const notes: string[] = []
+    if (generate) {
+      const wantNote = generate !== 'translation' && note === undefined
+      const wantTranslation = generate !== 'note' && translation === undefined
+      if (wantNote || wantTranslation) {
+        const deck = (await userDecks()).find(d => d.id === word.deckId)!
+        try {
+          const [g] = await enrichWords({
+            target: languageLabel(deck.targetLang),
+            native: languageLabel(deck.nativeLang),
+            // Without a translation the AI writes one; with it, it only adds the note.
+            words: [{ term: term ?? word.term, translation: wantTranslation ? undefined : (translation ?? word.translation) }],
+          })
+          if (wantTranslation && g?.translation) changes.translation = g.translation
+          else if (wantTranslation) notes.push('the AI gave no translation')
+          if (wantNote && g?.note) changes.note = g.note
+          else if (wantNote) notes.push('the AI had no note to suggest')
+        }
+        catch (e) {
+          return text(`Nothing was changed: the AI step failed: ${(e as { statusMessage?: string }).statusMessage ?? (e as Error).message}`, true)
+        }
+      }
+    }
+
+    if (Object.keys(changes).length) await useDB().update(tables.words).set(changes).where(eq(tables.words.id, word.id))
+    const after = { ...word, ...changes }
+    return text(`Updated word ${word.id}: ${after.term} = ${after.translation}${after.note ? ` (${after.note})` : ''}.${notes.length ? ` Not generated: ${notes.join('; ')}.` : ''}`)
   })
 
   server.registerTool('delete_word', {

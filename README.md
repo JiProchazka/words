@@ -45,9 +45,9 @@ A small MCP server lets an AI client add, edit and delete words. It is served by
 - **Tools:**
   - `list_decks`: ids, names and word counts.
   - `create_deck`: creates a deck (Slovenian from Czech). Only when the user asks for a new one.
-  - `add_word`: adds a word to a deck. `deckId` is required: if it is missing the tool adds nothing and tells the client to ask the user which deck to use, or whether to create a new one. Without a translation the AI provides it; `enrich` also adds a note.
+  - `add_word`: adds a word to a deck. `deckId` is required: if it is missing the tool adds nothing and tells the client to ask the user which deck to use, or whether to create a new one. Without a translation the AI provides it. `enrich` is required too: if it is missing the tool adds nothing and tells the client to ask the user whether the server should generate a note (the same as the "Let the AI add a note" checkbox on the website).
   - `list_words`: the words of a deck with their ids (optionally filtered by text); use it to find the id to edit or delete.
-  - `update_word`: changes the term, translation and/or note of a word (only the fields passed).
+  - `update_word`: changes the term, translation and/or note of a word (only the fields passed). `generate` (`note`, `translation` or `both`) lets the server regenerate those with the AI; a field passed explicitly is never overwritten.
   - `delete_word`: permanently deletes a word and its review history. Only when the user asks.
 
 Example client config (Claude Code):
