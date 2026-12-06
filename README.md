@@ -33,7 +33,6 @@ Settings live in `.env`:
 | `OPENCODE_BASE_URL` | Required for AI, e.g. `https://opencode.ai/inference/openai/v1` (OpenAI-compatible `/chat/completions`). |
 | `OPENCODE_MODEL` | Required for AI, e.g. `gpt-6.2-sol`. |
 | `NUXT_PUBLIC_SUPABASE_URL` / `NUXT_PUBLIC_SUPABASE_KEY` | Supabase project URL and publishable key (Project settings > API). Used for login: every page except `/login` and every `/api/**` route needs a logged-in user. Disable public sign-ups in Supabase Auth and create your user in the dashboard. |
-| `MCP_API_KEY` | Key required by the MCP endpoint (see below). Empty disables it. |
 | `DATABASE_URL` | Postgres connection string, e.g. from Supabase. Required. |
 
 The AI parts are translations, notes, mnemonics, the "what do I confuse it with" explanation and the whole-sentence scenarios.
@@ -42,8 +41,7 @@ The AI parts are translations, notes, mnemonics, the "what do I confuse it with"
 
 A small MCP server lets an AI client add words. It is served by the app itself at `POST /mcp` (Streamable HTTP, stateless).
 
-- **Owner:** MCP has no login, so it acts as the user in `MCP_USER_ID` (a Supabase `auth.users` id). It only lists, creates and fills that user's decks.
-- **API key:** every request needs the key from `MCP_API_KEY` in `.env`, sent as `Authorization: Bearer <key>` (or `x-api-key`). Without the variable the endpoint is disabled; with a missing or wrong key it answers 401. Generate a key with `openssl rand -hex 32`.
+- **API key:** every user creates their own key on the Settings page (one key per user; creating a new one replaces it). The key is shown once, and only its hash is stored. Send it as `Authorization: Bearer <key>` (or `x-api-key`). The key identifies the user, so the endpoint only lists, creates and fills that user's decks. A missing or wrong key answers 401.
 - **Tools:**
   - `list_decks`: ids, names and word counts.
   - `create_deck`: creates a deck (Slovenian from Czech). Only when the user asks for a new one.
@@ -52,7 +50,7 @@ A small MCP server lets an AI client add words. It is served by the app itself a
 Example client config (Claude Code):
 
 ```bash
-claude mcp add --transport http words http://localhost:3000/mcp --header "Authorization: Bearer <MCP_API_KEY>"
+claude mcp add --transport http words http://localhost:3000/mcp --header "Authorization: Bearer <your API key>"
 ```
 
 ## Database

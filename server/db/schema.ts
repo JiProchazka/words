@@ -47,3 +47,15 @@ export const userLanguageLevels = pgTable('user_language_levels', {
   level: text('level').notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 }, t => [primaryKey({ columns: [t.userId, t.lang] })]).enableRLS()
+
+/**
+ * The MCP API key of a user. One per user (the primary key). Only a SHA-256 hash is stored, so a key
+ * can be shown once, when it is created, and never again.
+ */
+export const userApiKeys = pgTable('user_api_keys', {
+  userId: uuid('user_id').primaryKey(),
+  keyHash: text('key_hash').notNull().unique(),
+  /** The first characters of the key, so the user can tell which key is active. Not secret. */
+  keyPrefix: text('key_prefix').notNull(),
+  createdAt: createdAt(),
+}).enableRLS()

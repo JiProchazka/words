@@ -80,5 +80,7 @@ async function setLevel(lang: string, step: number | undefined) {
         </div>
       </CardContent>
     </Card>
+
+    <ApiKeyCard />
   </div>
 </template>
