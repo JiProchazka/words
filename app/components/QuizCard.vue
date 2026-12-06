@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CheckIcon, XIcon } from '@lucide/vue'
+import { CheckIcon, MessageCircleQuestionMarkIcon, XIcon } from '@lucide/vue'
 import type { WordDTO } from '#shared/types'
 
 const props = defineProps<{
@@ -13,6 +13,7 @@ const emit = defineEmits<{ answer: [correct: boolean], skip: [], next: [], updat
 const answered = ref(false)
 const correct = ref(false)
 const revealed = ref(false)
+const chatOpen = ref(false)
 let answeredAt = 0
 let revealedAt = 0
 
@@ -62,13 +63,17 @@ useEventListener(window, 'keydown', (e: KeyboardEvent) => {
     <CardHeader>
       <CardDescription class="flex items-center justify-between">
         <span>{{ step === 'recall' ? 'Say it to yourself, then check' : 'Use it in a sentence' }}</span>
-        <span v-if="caption">{{ caption }}</span>
+        <Button v-if="step === 'scenario'" size="xs" variant="outline" @click="chatOpen = true">
+          <MessageCircleQuestionMarkIcon /> Ask the AI
+        </Button>
+        <span v-else-if="caption">{{ caption }}</span>
       </CardDescription>
     </CardHeader>
 
     <CardContent class="space-y-6">
       <ScenarioPractice
         v-if="step === 'scenario'"
+        v-model:chat-open="chatOpen"
         :word-id="word.id"
         :translation="word.translation"
         :target-lang="targetLang"

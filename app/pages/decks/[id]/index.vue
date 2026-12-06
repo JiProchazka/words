@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeftIcon, FlameIcon, Trash2Icon } from '@lucide/vue'
+import { ArrowLeftIcon, FlameIcon, RefreshCwIcon, Trash2Icon } from '@lucide/vue'
 import type { WordDTO } from '#shared/types'
 import { toast } from 'vue-sonner'
 import {
@@ -29,6 +29,18 @@ const leeches = computed(() => (words.value ?? []).filter(w => w.leech))
 const deadline = ref(deck.value?.deadline ?? '')
 
 const refresh = () => Promise.all([refreshDeck(), refreshWords()])
+
+// Reloads the plan numbers and the words together.
+const reloading = ref(false)
+async function reload() {
+  reloading.value = true
+  try {
+    await refresh()
+  }
+  finally {
+    reloading.value = false
+  }
+}
 
 async function saveDeadline() {
   try {
@@ -132,7 +144,17 @@ function updateLeech(w: WordDTO) {
       </TabsList>
 
       <TabsContent value="words" class="space-y-4 pt-2">
-        <div class="flex justify-end">
+        <div class="flex justify-end gap-2">
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label="Reload"
+            title="Reload"
+            :disabled="reloading"
+            @click="reload"
+          >
+            <RefreshCwIcon :class="{ 'animate-spin': reloading }" />
+          </Button>
           <AddWordsDialog :deck-id="id" @added="refresh" />
         </div>
         <div v-if="wordsLoading" class="flex justify-center rounded-lg border py-16">
