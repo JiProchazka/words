@@ -9,6 +9,7 @@ a whole sentence, spaced repetition and special handling for words that will not
 - **One session a day, everything in it.** The session holds every new word and every word that is due. There are no batches and no daily limit on new words.
 - **Two exercises per word, mixed.** Each word gets a recall ("I knew it" with Enter, "I didn't" with Esc) and then a whole-sentence scenario: the AI makes up a situation, you write a sentence, the AI judges it. All words are shuffled together, but a word's recall always comes before its own scenario, and the scenario is asked even after a failed recall. A new word is first shown once with its translation and note.
 - **Scheduling.** When a word has had both exercises it is scheduled with [FSRS](https://github.com/open-spaced-repetition/ts-fsrs): if either failed it counts as missed, otherwise as good. If the AI is unavailable the scenario is skipped and the word is scheduled on its recall alone.
+- **Ask about the story.** On a scenario, *Ask the AI* opens a side chat that knows the situation, the question and, once checked, your answer and the feedback. Use it for words in the story you don't know. Tap any word to ask what it means; answers stream in, and nothing you ask affects the scheduling. It uses the same model as the scenarios.
 - **Leech handling.** After 4 missed sessions a word is flagged. Instead of more repeats you get a mnemonic or a contrast with the word you confuse it with.
 - No streaks or points.
 

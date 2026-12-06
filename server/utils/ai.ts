@@ -1,3 +1,5 @@
+import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
+
 /**
  * AI goes through OpenCode's OpenAI-compatible endpoint. Configure it in .env:
  *   OPENCODE_API_KEY    your API key
@@ -9,14 +11,26 @@ interface ChatResponse {
   error?: { message?: string }
 }
 
-/** Ask the model for JSON. */
-export async function askJson<T>(system: string, prompt: string): Promise<T> {
+/** The one model every AI feature uses: story generation, judging and the side chat. */
+function aiConfig() {
   const apiKey = process.env.OPENCODE_API_KEY?.trim()
   const baseUrl = process.env.OPENCODE_BASE_URL?.trim().replace(/\/$/, '')
   const model = process.env.OPENCODE_MODEL?.trim()
   if (!apiKey || !baseUrl || !model) {
     throw createError({ statusCode: 503, statusMessage: 'AI is not configured. Set OPENCODE_API_KEY, OPENCODE_BASE_URL and OPENCODE_MODEL in .env and restart the server.' })
   }
+  return { apiKey, baseUrl, model }
+}
+
+/** The configured model as an AI SDK language model, for streaming. */
+export function streamingModel() {
+  const { apiKey, baseUrl, model } = aiConfig()
+  return createOpenAICompatible({ name: 'opencode', apiKey, baseURL: baseUrl }).chatModel(model)
+}
+
+/** Ask the model for JSON. */
+export async function askJson<T>(system: string, prompt: string): Promise<T> {
+  const { apiKey, baseUrl, model } = aiConfig()
 
   let res: Response
   try {
@@ -153,4 +167,34 @@ Return {"verdict": "correct" | "almost" | "wrong",
 "corrected": the learner's sentence with only the necessary corrections ("" if it was already correct),
 "modelAnswer": one natural ${o.target} answer at ${o.level} level}`,
   )
+}
+
+export interface StoryContext {
+  situation: string
+  question: string
+  /** What the learner wrote, once they have checked it. */
+  answer?: string
+  /** The teacher's feedback on that answer. */
+  feedback?: string
+}
+
+/** Instructions for the side chat: it knows the story and the word, and helps the learner understand them. */
+export function storyChatInstructions(o: {
+  target: string, native: string, term: string, translation: string, level: Level, story: StoryContext
+}) {
+  const { story } = o
+  return `You are a friendly ${o.target} tutor. A ${o.native} speaker at CEFR ${o.level} is in the middle of a speaking exercise and has opened a side chat to ask you something. Answer only what they ask, so they can get back to the exercise.
+
+The exercise (written in ${o.native}):
+- Word being practised: "${o.term}" = "${o.translation}"
+- Situation: ${story.situation}
+- Question: ${story.question}
+${story.answer ? `- The learner's answer in ${o.target}: ${story.answer}\n- The teacher's feedback on it: ${story.feedback || '(none)'}` : '- The learner has not answered yet.'}
+
+How to answer:
+- Always reply in ${o.native}, the learner's own language, even when the question is in English (the app's buttons send English). Switch only if the learner explicitly asks for another language. Put ${o.target} words and phrases in **bold** and give their ${o.native} meaning.
+- Questions are usually about a word or phrase in the situation or question that the learner does not know, which is often not the word being practised. Explain it plainly, with one short example in the exercise's context. Do not ask for the word being practised to be explained unless they ask about it.
+- Keep it short: a few sentences, plain markdown, no headings. Match the vocabulary and grammar of an ${o.level} learner.
+- Do not write the full answer to the exercise unless they ask for it. If they ask for help with it, give a hint, a useful phrase or the structure first.
+- If they ask something unrelated to language learning, say briefly that you are here for the exercise.`
 }

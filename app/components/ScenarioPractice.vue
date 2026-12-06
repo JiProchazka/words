@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CheckIcon, SparklesIcon, XIcon } from '@lucide/vue'
+import { CheckIcon, MessageCircleQuestionMarkIcon, SparklesIcon, XIcon } from '@lucide/vue'
 import type { ScenarioEvaluation } from '#shared/types'
 
 const props = defineProps<{ wordId: number, translation: string }>()
@@ -11,6 +11,14 @@ const scenario = ref<{ situation: string, question: string } | null>(null)
 const answer = ref('')
 const evaluation = ref<ScenarioEvaluation | null>(null)
 const inputEl = ref<{ $el?: HTMLInputElement } | null>(null)
+const chatOpen = ref(false)
+
+/** What the side chat is told about the answer, once it has been checked. */
+const checked = computed(() => {
+  const e = evaluation.value
+  if (!e) return {}
+  return { answer: answer.value, feedback: [e.feedback, e.corrected && `Corrected: ${e.corrected}`].filter(Boolean).join(' ') }
+})
 
 async function load() {
   state.value = 'loading'
@@ -72,9 +80,14 @@ onMounted(load)
 
     <template v-else-if="scenario">
       <div class="space-y-2">
-        <p class="text-sm text-muted-foreground">
-          Word: <strong class="text-foreground">{{ translation }}</strong>
-        </p>
+        <div class="flex items-center justify-between gap-2">
+          <p class="text-sm text-muted-foreground">
+            Word: <strong class="text-foreground">{{ translation }}</strong>
+          </p>
+          <Button size="xs" variant="outline" @click="chatOpen = true">
+            <MessageCircleQuestionMarkIcon /> Ask the AI
+          </Button>
+        </div>
         <p class="text-sm leading-relaxed">
           {{ scenario.situation }}
         </p>
@@ -116,6 +129,13 @@ onMounted(load)
           <span class="text-muted-foreground">Example:</span> {{ evaluation.modelAnswer }}
         </p>
       </div>
+
+      <StoryChat
+        v-model:open="chatOpen"
+        :word-id="wordId"
+        :story="scenario"
+        v-bind="checked"
+      />
     </template>
   </div>
 </template>

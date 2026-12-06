@@ -149,3 +149,44 @@
     transition: none;
   }
 }
+
+/* Markdown in the AI chat. Tailwind's reset strips list and heading styles, so put back the few that matter. */
+@layer components {
+  .chat-prose {
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+  }
+  .chat-prose > * + *,
+  .chat-prose li > * + * {
+    margin-top: 0.5rem;
+  }
+  .chat-prose ul {
+    list-style: disc;
+    padding-left: 1.25rem;
+  }
+  .chat-prose ol {
+    list-style: decimal;
+    padding-left: 1.25rem;
+  }
+  .chat-prose :where(h1, h2, h3, h4) {
+    font-weight: 600;
+  }
+  .chat-prose strong {
+    font-weight: 600;
+  }
+  .chat-prose :where(code) {
+    border-radius: 0.375rem;
+    background: var(--muted);
+    padding: 0.1rem 0.3rem;
+    font-size: 0.85em;
+  }
+  .chat-prose blockquote {
+    border-left: 2px solid var(--border);
+    padding-left: 0.75rem;
+    color: var(--muted-foreground);
+  }
+  .chat-prose a {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
