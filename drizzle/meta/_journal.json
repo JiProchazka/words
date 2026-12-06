@@ -36,6 +36,13 @@
       "when": 1796540374409,
       "tag": "0004_user_api_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796541797287,
+      "tag": "0005_user_fk_cascade",
+      "breakpoints": true
     }
   ]
 }
