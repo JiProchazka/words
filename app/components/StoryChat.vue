@@ -17,6 +17,8 @@ import { DefaultChatTransport, type UIMessage } from 'ai'
 
 const props = defineProps<{
   wordId: number
+  /** Language code of the deck's target language. */
+  targetLang: string
   story: { situation: string, question: string }
   /** The learner's answer and the teacher's feedback, once they have been checked. */
   answer?: string
@@ -98,13 +100,11 @@ watch(() => messages.value.length, (n, before) => {
 const suggestions = computed(() => {
   if (!messages.value.length) {
     return [
-      'Explain the situation in simpler words',
       'Which words here might be hard?',
       props.answer ? 'Explain the feedback on my answer' : 'Give me a hint',
     ]
   }
   return [
-    'Give me another example',
     'Explain it more simply',
     props.answer ? 'Explain the feedback on my answer' : 'Give me a hint',
   ]
@@ -147,7 +147,7 @@ onBeforeUnmount(stop)
         </DialogDescription>
       </DialogHeader>
 
-      <!-- The context the AI was given. Tap any word to ask what it means. -->
+      <!-- The context the AI was given. Tap a word to ask how to say it. -->
       <div class="border-y bg-muted/30 px-4 py-2.5">
         <Trace>
           <TraceCollapsible v-model:open="contextOpen">
@@ -157,7 +157,7 @@ onBeforeUnmount(stop)
                   <BookOpenIcon />
                 </TraceIcon>
                 <TraceTitle>The story</TraceTitle>
-                <TraceDescription>tap a word to ask about it</TraceDescription>
+                <TraceDescription>tap a word to ask how to say it</TraceDescription>
               </TraceLine>
             </TraceCollapsibleTrigger>
             <TraceCollapsibleContent class="space-y-2 text-sm text-foreground">
@@ -166,9 +166,9 @@ onBeforeUnmount(stop)
                   <button
                     v-if="t.word"
                     type="button"
-                    class="rounded-sm underline decoration-muted-foreground/50 decoration-dotted underline-offset-4 outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none"
                     :disabled="busy"
-                    @click="ask(`What does “${t.text}” mean in this story?`)"
+                    class="rounded-sm underline decoration-muted-foreground/50 decoration-dotted underline-offset-4 outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none"
+                    @click="ask(`How do you say “${t.text}” in ${languageLabel(targetLang)}?`)"
                   >{{ t.text }}</button>
                   <template v-else>{{ t.text }}</template>
                 </template>
@@ -187,7 +187,7 @@ onBeforeUnmount(stop)
               </EmptyMedia>
               <EmptyTitle>Is something unclear?</EmptyTitle>
               <EmptyDescription>
-                Ask about any word in the story, or tap a word above. Pick a suggestion to start.
+                Ask about any word in the story, or tap a word above to ask how it is said. Pick a suggestion to start.
               </EmptyDescription>
             </EmptyHeader>
           </Empty>
