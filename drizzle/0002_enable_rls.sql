@@ -1,0 +1,3 @@
+ALTER TABLE "decks" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "reviews" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "words" ENABLE ROW LEVEL SECURITY;

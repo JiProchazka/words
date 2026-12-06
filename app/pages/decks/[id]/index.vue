@@ -2,6 +2,17 @@
 import { ArrowLeftIcon, FlameIcon, Trash2Icon } from '@lucide/vue'
 import type { WordDTO } from '#shared/types'
 import { toast } from 'vue-sonner'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import { Spinner } from '@/components/ui/spinner'
 
 const route = useRoute()
 const id = Number(route.params.id)
