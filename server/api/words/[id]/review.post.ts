@@ -17,10 +17,10 @@ const Body = z.object({
  */
 export default defineEventHandler(async (event): Promise<ReviewResult> => {
   const id = paramId(event)
+  const userId = await requireUserId(event)
+  const word = await getWordRowOr404(userId, id)
   const body = await readValidatedBody(event, Body.parse)
   const db = useDB()
-  const [word] = await db.select().from(tables.words).where(eq(tables.words.id, id))
-  if (!word) throw createError({ statusCode: 404, statusMessage: 'Word not found' })
 
   const now = new Date()
   const correct = body.recall && body.scenario !== false
@@ -34,5 +34,5 @@ export default defineEventHandler(async (event): Promise<ReviewResult> => {
   const leech = word.leech || failures >= LEECH_AFTER
   await db.update(tables.words).set({ card: JSON.stringify(card), due: card.due, failures, leech }).where(eq(tables.words.id, id))
 
-  return { word: (await loadWord(id))!, newlyLeech: leech && !word.leech }
+  return { word: await getWordOr404(userId, id), newlyLeech: leech && !word.leech }
 })

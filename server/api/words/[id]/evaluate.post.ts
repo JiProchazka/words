@@ -8,9 +8,9 @@ const Body = z.object({
 
 /** Send the scenario and the learner's answer back to the AI for a verdict. */
 export default defineEventHandler(async (event) => {
-  const word = await loadWord(paramId(event))
-  if (!word) throw createError({ statusCode: 404, statusMessage: 'Word not found' })
-  const deck = await getDeckOr404(word.deckId)
+  const userId = await requireUserId(event)
+  const word = await getWordOr404(userId, paramId(event))
+  const deck = await getDeckOr404(userId, word.deckId)
   const body = await readValidatedBody(event, Body.parse)
   const r = await evaluateAnswer({
     target: languageLabel(deck.targetLang),

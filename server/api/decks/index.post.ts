@@ -8,8 +8,10 @@ const Body = z.object({
 })
 
 export default defineEventHandler(async (event) => {
+  const userId = await requireUserId(event)
   const body = await readValidatedBody(event, Body.parse)
   const [deck] = await useDB().insert(tables.decks).values({
+    userId,
     name: body.name,
     targetLang: body.targetLang,
     nativeLang: body.nativeLang,

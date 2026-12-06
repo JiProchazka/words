@@ -1,8 +1,8 @@
 /** Write a fresh scenario for the word. Not stored. */
 export default defineEventHandler(async (event) => {
-  const word = await loadWord(paramId(event))
-  if (!word) throw createError({ statusCode: 404, statusMessage: 'Word not found' })
-  const deck = await getDeckOr404(word.deckId)
+  const userId = await requireUserId(event)
+  const word = await getWordOr404(userId, paramId(event))
+  const deck = await getDeckOr404(userId, word.deckId)
   const s = await generateScenario({
     target: languageLabel(deck.targetLang),
     native: languageLabel(deck.nativeLang),

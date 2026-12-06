@@ -8,9 +8,10 @@ const Body = z.object({
 
 export default defineEventHandler(async (event) => {
   const id = paramId(event)
-  await getDeckOr404(id)
+  const userId = await requireUserId(event)
+  await getDeckOr404(userId, id)
   const body = await readValidatedBody(event, Body.parse)
   await useDB().update(tables.decks).set(body).where(eq(tables.decks.id, id))
-  const deck = await getDeckOr404(id)
+  const deck = await getDeckOr404(userId, id)
   return { ...toDeckDTO(deck), plan: await planFor(deck) }
 })
