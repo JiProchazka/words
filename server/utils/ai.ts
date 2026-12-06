@@ -155,17 +155,17 @@ Question: ${o.question}
 The learner's answer in ${o.target}:
 """${o.answer}"""
 
-The learner's ${o.target} level is CEFR ${o.level}, and the exercise was written for that level. Judge correctness only. An answer written at a different level than ${o.level}, simpler or more advanced, longer or shorter, is NOT a mistake: never mark it "almost" or "wrong" and never ask for it to be rewritten because of its level. Do not compare it with the model answer's level. Point out only real errors of grammar, spelling, word choice or meaning. In the feedback, you may suggest a more natural or more advanced wording only as an optional tip, never as a correction.
+The learner's ${o.target} level is CEFR ${o.level}, and the exercise was written for that level. This is a conversation exercise, not a translation exercise. The situation and the question only set the scene: judge whether the learner could say this in that situation and be understood and natural, not whether it reproduces every detail of the question. The answer does not have to mention every part of the situation (a time, a reason, a purpose), and it may ask or say the same thing in a different but fitting way (for example "is there a trainer here?" instead of "is the trainer present right now?"). Never lower the verdict or ask for a rewrite because the answer leaves out a detail, uses a looser or different wording, or is not a literal translation of the question. The one thing it must contain is "${o.term}" (any correct inflected form), used properly. Judge correctness only. An answer written at a different level than ${o.level}, simpler or more advanced, longer or shorter, is NOT a mistake: never mark it "almost" or "wrong" and never ask for it to be rewritten because of its level. Do not compare it with the model answer's level. Point out only real errors of grammar, spelling, word choice or meaning. In the feedback, you may suggest a more natural or more advanced wording only as an optional tip, never as a correction.
 
 Judge it:
-- "correct": it answers the question, uses "${o.term}" (any correct inflected form) properly, and is understandable and grammatical. Other natural ways of saying it are fine, at any level; do not demand the model answer. Ignore capital letters and final punctuation.
+- "correct": it fits the situation, uses "${o.term}" (any correct inflected form) properly, and is understandable and grammatical. Other natural ways of saying it are fine, at any level, and so is leaving out details of the question; do not demand the model answer. Ignore capital letters and final punctuation.
 - "almost": it uses the word right and would be understood, but has small grammar or spelling mistakes.
-- "wrong": the word is missing or used with the wrong meaning, it does not answer the question, or it is not understandable.
+- "wrong": the word is missing or used with the wrong meaning, it has nothing to do with what the situation asks for, or it is not understandable.
 
 Return {"verdict": "correct" | "almost" | "wrong",
 "feedback": 1-3 short sentences in ${o.native}: what was good and exactly what to fix,
 "corrected": the learner's sentence with only the necessary corrections ("" if it was already correct),
-"modelAnswer": one natural ${o.target} answer at ${o.level} level}`,
+"modelAnswer": one natural ${o.target} answer at ${o.level} level, short and conversational, not necessarily covering every detail of the question}`,
   )
 }
 
