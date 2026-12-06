@@ -21,9 +21,10 @@ export const deadlineSchema = z.string()
     return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(day)
   }, 'Not a real date')
 
-const codes = (languages: readonly { code: string }[]) => languages.map(l => l.code) as [string, ...string[]]
-export const languageSchema = z.enum(codes(LANGUAGES))
-export const learnableLanguageSchema = z.enum(codes(LEARNABLE_LANGUAGES))
+/** A language as the user names it. It goes into the AI prompts, so it is kept to what a name needs. */
+export const languageNameSchema = z.string().trim().min(2).max(60)
+  .regex(/^\p{L}[\p{L}\p{M}\p{N} '’().-]*$/u, 'Use letters only, for example "Slovenian" or "Portuguese (Brazil)"')
+export const levelSchema = z.enum(LEVELS)
 
 /** A numeric route parameter such as /api/decks/:id. */
 export function paramId(event: H3Event, name = 'id'): number {

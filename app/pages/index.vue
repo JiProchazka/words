@@ -35,7 +35,7 @@ const { data: decks } = await useFetch('/api/decks')
           <CardHeader>
             <CardTitle>{{ d.name }}</CardTitle>
             <CardDescription>
-              {{ languageLabel(d.targetLang) }} from {{ languageLabel(d.nativeLang) }}
+              {{ d.language }}
               <template v-if="d.deadline">
                 · by {{ d.deadline }}
               </template>

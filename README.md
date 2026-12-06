@@ -7,10 +7,11 @@ You run it yourself, on your own computer, with your own free database. This pag
 
 The app is free to use under the [MIT license](LICENSE) and comes as is, without warranty of any kind.
 
-> **Good to know before you start.** The app's buttons and texts are in English. The words you learn can be English, Italian, Slovenian or Spanish. Your own language is set to **Czech**: translations and the AI's explanations are written in Czech. Changing that means editing the code (`shared/utils/languages.ts`).
+> **Good to know before you start.** The app's buttons and texts are in English. Which language you learn, and which language the translations and explanations are written in, is up to you: you enter both on the Settings page.
 
 ## How it works
 
+- **Your own languages.** On the Settings page you name the language you speak and the languages you learn, each with your level (A1 to C2). Nothing is built in: any language works.
 - **Your own words.** Paste a list (`word ; translation`, or just the word). Optionally the AI adds translations and a note on cognates or etymology.
 - **One session a day, everything in it.** The session holds every new word and every word that is due. There are no batches and no daily limit on new words.
 - **Two exercises per word, mixed.** Each word gets a recall ("I knew it" with Enter, "I didn't" with Esc) and then a whole-sentence scenario: the AI makes up a situation, you write a sentence, the AI judges it. All words are shuffled together, but a word's recall always comes before its own scenario, and the scenario is asked even after a failed recall. A new word is first shown once with its translation and note.
@@ -169,7 +170,16 @@ The first start takes a little longer, because the app sets up its tables in you
 
 **http://localhost:3000**
 
-Log in with the email and password from Step 4. Create a deck, add a few words, and start today's session.
+Log in with the email and password from Step 4.
+
+Before your first deck, open **Settings** (click your name in the top right corner) and fill in the **Languages** card:
+
+1. **My language:** the language you speak, for example "Czech". Translations and the AI's explanations are written in it.
+2. **Languages I learn:** add each language you want to learn, for example "Slovenian", and pick your level.
+
+Write the names in English. Then go back to the start page, create a deck, add a few words, and start today's session.
+
+You can rename a language or change your level at any time. Deleting a language also deletes all its decks and their words; the app shows you exactly what will be lost and asks you to type the language's name before it does that.
 
 "localhost" means your own computer. The app is running only for you and nobody on the internet can reach it.
 
@@ -255,7 +265,7 @@ A small MCP server lets an AI client add, edit and delete words. It is served by
 - **API key:** every user creates their own key on the Settings page (one key per user; creating a new one replaces it). The key is shown once, and only its hash is stored. Send it as `Authorization: Bearer <key>` (or `x-api-key`). The key identifies the user, so the endpoint only lists, creates and fills that user's decks. A missing or wrong key answers 401.
 - **Tools:**
   - `list_decks`: ids, names and word counts.
-  - `create_deck`: creates a deck (Slovenian from Czech). Only when the user asks for a new one.
+  - `create_deck`: creates a deck for one of the languages the user learns (`language`, by name). Only when the user asks for a new one. If the user learns several languages and none was given, the tool creates nothing and tells the client to ask.
   - `add_word`: adds a word to a deck. `deckId` is required: if it is missing the tool adds nothing and tells the client to ask the user which deck to use, or whether to create a new one. Without a translation the AI provides it. `enrich` is required too: if it is missing the tool adds nothing and tells the client to ask the user whether the server should generate a note (the same as the "Let the AI add a note" checkbox on the website).
   - `list_words`: the words of a deck with their ids (optionally filtered by text); use it to find the id to edit or delete.
   - `update_word`: changes the term, translation and/or note of a word (only the fields passed). `generate` (`note`, `translation` or `both`) lets the server regenerate those with the AI; a field passed explicitly is never overwritten.

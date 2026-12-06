@@ -1,3 +1,5 @@
+import type { Level } from '../utils/levels'
+
 export interface WordDTO {
   id: number
   deckId: number
@@ -27,8 +29,8 @@ export interface Plan {
 export interface DeckDTO {
   id: number
   name: string
-  targetLang: string
-  nativeLang: string
+  /** Name of the language the deck teaches, as the user wrote it in Settings. */
+  language: string
   deadline: string | null
   createdAt: number
 }
@@ -74,4 +76,19 @@ export interface ApiKeyStatus {
 export interface CreatedApiKey extends ApiKeyStatus {
   /** The full key. Returned once, when it is created. */
   key: string
+}
+
+/** A language the user learns, with the decks that deleting it would take along. */
+export interface LearnedLanguage {
+  id: number
+  name: string
+  level: Level
+  decks: { id: number, name: string, wordCount: number }[]
+}
+
+/** The Settings page's view of a user's languages. */
+export interface UserLanguages {
+  /** The user's own language; null until they have set it. */
+  native: string | null
+  learned: LearnedLanguage[]
 }

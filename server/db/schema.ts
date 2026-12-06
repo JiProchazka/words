@@ -1,19 +1,42 @@
-import { boolean, index, integer, pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core'
+import { sql } from 'drizzle-orm'
+import { boolean, index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 
 const id = () => integer('id').primaryKey().generatedAlwaysAsIdentity()
 const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+
+/**
+ * The languages of a user, as they named them on the Settings page: the ones they learn, each with
+ * a CEFR level, and their own language (`isNative`), which translations and explanations are written in.
+ */
+export const userLanguages = pgTable('user_languages', {
+  id: id(),
+  /** Supabase auth user id. */
+  userId: uuid('user_id').notNull(),
+  /** Free text, e.g. "Slovenian". The AI prompts use it as it is. */
+  name: text('name').notNull(),
+  /** A1..C2 for a language being learned; null for the user's own language. */
+  level: text('level'),
+  isNative: boolean('is_native').notNull().default(false),
+  createdAt: createdAt(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+}, t => [
+  // A user cannot have the same language twice, whatever the capitals.
+  uniqueIndex('user_languages_user_name_key').on(t.userId, sql`lower(${t.name})`),
+  // A user has at most one own language.
+  uniqueIndex('user_languages_one_native_key').on(t.userId).where(sql`${t.isNative}`),
+]).enableRLS()
 
 export const decks = pgTable('decks', {
   id: id(),
   /** Owner: the Supabase auth user id. Words belong to a deck, so they are owned through it. */
   userId: uuid('user_id').notNull(),
   name: text('name').notNull(),
-  targetLang: text('target_lang').notNull(),
-  nativeLang: text('native_lang').notNull(),
+  /** The language the deck teaches. Deleting a language deletes its decks (and their words). */
+  targetLanguageId: integer('target_language_id').notNull().references(() => userLanguages.id, { onDelete: 'cascade' }),
   /** YYYY-MM-DD, local date. */
   deadline: text('deadline'),
   createdAt: createdAt(),
-}, t => [index('decks_user_idx').on(t.userId)]).enableRLS()
+}, t => [index('decks_user_idx').on(t.userId), index('decks_target_language_idx').on(t.targetLanguageId)]).enableRLS()
 
 export const words = pgTable('words', {
   id: id(),
@@ -38,15 +61,6 @@ export const reviews = pgTable('reviews', {
   correct: boolean('correct').notNull(),
   at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
 }).enableRLS()
-
-/** A user's CEFR level (A1..C2) for one language. A missing row means A1. */
-export const userLanguageLevels = pgTable('user_language_levels', {
-  /** Supabase auth user id. */
-  userId: uuid('user_id').notNull(),
-  lang: text('lang').notNull(),
-  level: text('level').notNull(),
-  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-}, t => [primaryKey({ columns: [t.userId, t.lang] })]).enableRLS()
 
 /**
  * The MCP API key of a user. One per user (the primary key). Only a SHA-256 hash is stored, so a key

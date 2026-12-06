@@ -17,5 +17,5 @@ export function toWordDTO(w: WordRow): WordDTO {
 }
 
 export function toDeckDTO(d: DeckRow): DeckDTO {
-  return { id: d.id, name: d.name, targetLang: d.targetLang, nativeLang: d.nativeLang, deadline: d.deadline, createdAt: d.createdAt.getTime() }
+  return { id: d.id, name: d.name, language: d.language, deadline: d.deadline, createdAt: d.createdAt.getTime() }
 }

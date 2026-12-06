@@ -87,7 +87,7 @@ function updateLeech(w: WordDTO) {
             {{ deck.name }}
           </h1>
           <p class="text-sm text-muted-foreground">
-            {{ languageLabel(deck.targetLang) }} from {{ languageLabel(deck.nativeLang) }}
+            {{ deck.language }}
           </p>
         </div>
         <div class="flex items-end gap-2">

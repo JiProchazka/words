@@ -4,7 +4,8 @@ import * as schema from '../db/schema'
 
 export const tables = schema
 
-export type DeckRow = typeof schema.decks.$inferSelect
+/** A deck as the app reads it: with the name and level of the language it teaches. */
+export type DeckRow = typeof schema.decks.$inferSelect & { language: string, level: string | null }
 export type WordRow = typeof schema.words.$inferSelect
 
 type DB = ReturnType<typeof createDb>

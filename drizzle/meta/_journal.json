@@ -43,6 +43,13 @@
       "when": 1796541797287,
       "tag": "0005_user_fk_cascade",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796585399901,
+      "tag": "0006_user_languages",
+      "breakpoints": true
     }
   ]
 }

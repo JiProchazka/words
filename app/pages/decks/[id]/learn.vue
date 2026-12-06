@@ -142,7 +142,7 @@ onMounted(load)
         :key="`${current.wordId}-${current.step}`"
         :word="currentWord"
         :step="current.step"
-        :target-lang="session.deck.targetLang"
+        :language="session.deck.language"
         :caption="caption"
         @answer="onAnswer"
         @skip="onSkip"

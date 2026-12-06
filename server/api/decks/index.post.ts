@@ -3,8 +3,8 @@ import type { DeckDTO } from '#shared/types'
 
 const Body = z.object({
   name: deckNameSchema,
-  targetLang: learnableLanguageSchema,
-  nativeLang: languageSchema,
+  /** One of the user's learned languages, from the Settings page. */
+  languageId: idSchema,
   deadline: deadlineSchema.nullable().optional(),
 })
 

@@ -27,10 +27,16 @@ export async function loadWords(deckId: number): Promise<WordDTO[]> {
 
 /** One of the user's words together with its deck, or undefined (also for another user's word). */
 export async function findWordWithDeck(userId: string, id: number): Promise<{ word: WordRow, deck: DeckRow } | undefined> {
-  const [row] = await useDB().select({ word: tables.words, deck: tables.decks }).from(tables.words)
+  const [row] = await useDB().select({
+    word: tables.words,
+    deck: tables.decks,
+    language: tables.userLanguages.name,
+    level: tables.userLanguages.level,
+  }).from(tables.words)
     .innerJoin(tables.decks, eq(tables.words.deckId, tables.decks.id))
+    .innerJoin(tables.userLanguages, eq(tables.decks.targetLanguageId, tables.userLanguages.id))
     .where(and(eq(tables.words.id, id), eq(tables.decks.userId, userId)))
-  return row
+  return row && { word: row.word, deck: { ...row.deck, language: row.language, level: row.level } }
 }
 
 export async function getWordWithDeckOr404(userId: string, id: number) {
@@ -99,11 +105,12 @@ export async function addWords(deck: DeckRow, entries: WordEntry[], opts: { enri
   let aiError: string | undefined
   const toEnrich = opts.enrich ? fresh : fresh.filter(w => !w.translation)
   try {
+    const native = toEnrich.length ? await requireNativeLanguage(deck.userId) : ''
     for (let i = 0; i < toEnrich.length; i += ENRICH_BATCH) {
       limitAi(deck.userId)
       const res = await enrichWords({
-        target: languageLabel(deck.targetLang),
-        native: languageLabel(deck.nativeLang),
+        target: deck.language,
+        native,
         words: toEnrich.slice(i, i + ENRICH_BATCH),
       })
       for (const g of res) generated.set(g.term.toLowerCase(), g)

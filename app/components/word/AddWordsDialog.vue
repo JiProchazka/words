@@ -44,7 +44,7 @@ const submit = () => run(async () => {
         <Textarea
           v-model="text"
           class="min-h-56 font-mono text-sm"
-          placeholder="hiša ; dům&#10;mačka = kočka&#10;učiti se"
+          placeholder="word ; translation&#10;another word = its translation&#10;a word without a translation"
           aria-label="Words, one per line"
           autofocus
         />

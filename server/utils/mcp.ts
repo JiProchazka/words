@@ -16,21 +16,31 @@ export function buildMcpServer(userId: string): McpServer {
     annotations: { readOnlyHint: true },
   }, async () => {
     const decks = await withPlans(await listDecks(userId))
-    const rows = decks.map(d => `${d.id}: ${d.name} (${languageLabel(d.targetLang)} from ${languageLabel(d.nativeLang)}, ${d.plan.total} words)`)
+    const rows = decks.map(d => `${d.id}: ${d.name} (${d.language}, ${d.plan.total} words)`)
     return text(rows.length ? rows.join('\n') : 'No decks yet.')
   })
 
   server.registerTool('create_deck', {
     title: 'Create a deck',
-    description: 'Create a new vocabulary deck (Slovenian words, Czech translations). Only use this when the user explicitly asks for a new deck.',
+    description: 'Create a new vocabulary deck for one of the languages the user learns (they keep that list on the website\'s Settings page). Only use this when the user explicitly asks for a new deck. If the user learns more than one language and did not say which one the deck is for, leave language out: the tool then lists the languages so you can ask.',
     inputSchema: {
       name: deckNameSchema.describe('Name of the deck'),
+      language: z.string().trim().max(60).optional().describe('The language the deck teaches, by its name in the user\'s list. Do not guess it; ask the user'),
       deadline: deadlineSchema.optional().describe('Optional deadline, YYYY-MM-DD'),
     },
     annotations: { readOnlyHint: false, destructiveHint: false },
-  }, async ({ name, deadline }) => {
-    const deck = await createDeck(userId, { name, targetLang: TARGET_LANG, nativeLang: NATIVE_LANG, deadline })
-    return text(`Created deck ${deck.id}: "${deck.name}". Pass deckId ${deck.id} to add_word to put words in it.`)
+  }, async ({ name, language, deadline }) => {
+    const { native, learned } = await listLanguages(userId)
+    if (!native || !learned.length) {
+      return text('No deck was created: the user has not set up their languages yet. Ask them to open the Settings page of the website and enter their own language and at least one language they learn.', true)
+    }
+    const names = learned.map(l => l.name).join(', ')
+    // With one language there is nothing to choose; with several, never pick on the user's behalf.
+    const wanted = language ? learned.find(l => l.name.toLowerCase() === language.toLowerCase()) : learned.length === 1 ? learned[0] : undefined
+    if (!wanted && language) return text(`No deck was created: "${language}" is not one of the user's languages (${names}). Ask the user which one they mean, or to add it on the Settings page.`, true)
+    if (!wanted) return text(`No deck was created: it was not said which language the deck is for. The user learns: ${names}. Ask them, then call create_deck again with language.`)
+    const deck = await createDeck(userId, { name, languageId: wanted.id, deadline })
+    return text(`Created deck ${deck.id}: "${deck.name}" (${deck.language}). Pass deckId ${deck.id} to add_word to put words in it.`)
   })
 
   server.registerTool('add_word', {
@@ -112,8 +122,8 @@ export function buildMcpServer(userId: string): McpServer {
       try {
         limitAi(userId)
         const [g] = await enrichWords({
-          target: languageLabel(deck.targetLang),
-          native: languageLabel(deck.nativeLang),
+          target: deck.language,
+          native: await requireNativeLanguage(userId),
           // Without a translation the AI writes one; with it, it only adds the note.
           words: [{ term: term ?? word.term, translation: wantTranslation ? undefined : (translation ?? word.translation) }],
         })

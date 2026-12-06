@@ -7,8 +7,8 @@ import type { Scenario } from '#shared/types'
 /** A side chat about one AI story. Nothing asked here changes the learner's answer or the schedule. */
 const props = defineProps<{
   wordId: number
-  /** Language code of the deck's target language. */
-  targetLang: string
+  /** Name of the language being learned. */
+  language: string
   story: Scenario
   /** The learner's answer and the teacher's feedback, once they have been checked. */
   answer?: string
@@ -117,7 +117,7 @@ onBeforeUnmount(stop)
             v-model:open="contextOpen"
             :story="story"
             :disabled="busy"
-            @pick="word => ask(`How do you say “${word}” in ${languageLabel(targetLang)}?`)"
+            @pick="word => ask(`How do you say “${word}” in ${language}?`)"
           />
         </div>
 

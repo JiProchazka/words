@@ -2,7 +2,8 @@
 import { SparklesIcon } from '@lucide/vue'
 import type { Scenario, ScenarioEvaluation } from '#shared/types'
 
-const props = defineProps<{ wordId: number, translation: string, targetLang: string }>()
+/** `language` is the name of the language being learned. */
+const props = defineProps<{ wordId: number, translation: string, language: string }>()
 const emit = defineEmits<{ result: [correct: boolean], unavailable: [] }>()
 
 const state = ref<'loading' | 'ready' | 'checking' | 'done' | 'error'>('loading')
@@ -139,7 +140,7 @@ onMounted(load)
       <StoryChat
         v-model:open="chatOpen"
         :word-id="wordId"
-        :target-lang="targetLang"
+        :language="language"
         :story="scenario"
         v-bind="checked"
       />

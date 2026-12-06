@@ -5,7 +5,8 @@ import type { WordDTO } from '#shared/types'
 const props = defineProps<{
   word: WordDTO
   step: 'recall' | 'scenario'
-  targetLang: string
+  /** Name of the language being learned. */
+  language: string
   caption?: string
 }>()
 const emit = defineEmits<{ answer: [correct: boolean], skip: [], next: [], updated: [word: WordDTO] }>()
@@ -70,7 +71,7 @@ useCardKeys({
         v-model:chat-open="chatOpen"
         :word-id="word.id"
         :translation="word.translation"
-        :target-lang="targetLang"
+        :language="language"
         @result="finish"
         @unavailable="emit('skip')"
       />
@@ -81,7 +82,7 @@ useCardKeys({
             {{ word.translation }}
           </p>
           <p class="text-sm text-muted-foreground">
-            How do you say this in {{ languageLabel(targetLang) }}?
+            How do you say this in {{ language }}?
           </p>
         </div>
 
