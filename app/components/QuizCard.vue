@@ -31,6 +31,8 @@ function reveal() {
 
 useEventListener(window, 'keydown', (e: KeyboardEvent) => {
   if (e.repeat) return
+  // Typing in a dialog (the story's side chat) must not answer or skip the card behind it.
+  if ((e.target as HTMLElement | null)?.closest?.('[role="dialog"]')) return
   const recallOpen = props.step === 'recall' && revealed.value && !answered.value
   if (e.key === 'Enter') {
     if (answered.value) {
