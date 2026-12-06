@@ -70,8 +70,8 @@ const createdOn = computed(() => status.value?.createdAt ? new Date(status.value
     <CardContent class="flex flex-wrap items-center justify-between gap-4">
       <p class="text-sm text-muted-foreground">
         <template v-if="status?.exists">
-          Active key <code class="text-foreground">{{ status.prefix }}…</code>, created {{ createdOn }}.
-          A key cannot be shown again; create a new one if you lost it.
+          Active key <code class="rounded bg-muted px-1.5 py-0.5 font-mono text-foreground">{{ status.prefix }}…</code>
+          · created {{ createdOn }}
         </template>
         <template v-else>
           You have no API key yet.
