@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { Scenario, ScenarioEvaluation } from '#shared/types'
+import type { Scenario, ScenarioEvaluation, ScenarioSolution } from '#shared/types'
 
 /** The prompts. Each task says what it wants back as a zod schema, which askJson enforces. */
 
@@ -125,6 +125,24 @@ Return {"verdict": "correct" | "almost" | "wrong",
 "modelAnswer": one natural ${o.target} answer at ${o.level} level, short and conversational, not necessarily covering every detail of the question}`,
   )
   return { ...res, correct: res.verdict !== 'wrong' }
+}
+
+/** The learner pressed "I don't know": the teacher shows how to answer and explains why. */
+export function explainSolution(o: WordPrompt & Scenario): Promise<ScenarioSolution> {
+  return askJson(
+    z.object({ solution: clipped(500).pipe(z.string().min(1)), explanation: clipped(1500).catch('') }),
+    `You are a friendly ${o.target} teacher for a ${o.native} speaker. You help a learner who got stuck.`,
+    `Exercise (in ${o.native}):
+Word to practise: "${o.term}" = "${o.translation}"
+Situation: ${o.situation}
+Question: ${o.question}
+
+The learner's ${o.target} level is CEFR ${o.level}. They did not know how to answer and asked you to show them.
+
+Write one natural ${o.target} answer at ${o.level} level, short and conversational, that uses "${o.term}" (in the right inflected form). Then explain it in ${o.native}, in 2-4 short sentences: how the sentence is built, the form of "${o.term}" and why, and any other word or phrase in it that a ${o.level} learner might not know. Be encouraging, not judgemental.
+
+Return {"solution": the ${o.target} sentence, "explanation": the ${o.native} explanation}`,
+  )
 }
 
 export interface StoryContext extends Scenario {

@@ -1,24 +1,28 @@
 <script setup lang="ts">
-import { SparklesIcon } from '@lucide/vue'
-import type { Scenario, ScenarioEvaluation } from '#shared/types'
+import { CircleQuestionMarkIcon, SparklesIcon } from '@lucide/vue'
+import type { Scenario, ScenarioEvaluation, ScenarioSolution } from '#shared/types'
 
 /** `language` is the name of the language being learned. */
 const props = defineProps<{ wordId: number, translation: string, language: string }>()
 const emit = defineEmits<{ result: [correct: boolean], unavailable: [] }>()
 
-const state = ref<'loading' | 'ready' | 'checking' | 'done' | 'error'>('loading')
+const state = ref<'loading' | 'ready' | 'checking' | 'explaining' | 'done' | 'error'>('loading')
 const errorText = ref('')
 const scenario = ref<Scenario | null>(null)
 const answer = ref('')
 const evaluation = ref<ScenarioEvaluation | null>(null)
+/** The answer the AI showed after "I don't know". */
+const solution = ref<ScenarioSolution | null>(null)
 const inputEl = ref<{ $el?: HTMLInputElement } | null>(null)
 /** Open state of the side chat; the card header holds the button that opens it. */
 const chatOpen = defineModel<boolean>('chatOpen', { default: false })
 
 const VERDICT_TITLES = { correct: 'Correct', almost: 'Almost', wrong: 'Not yet' }
 
-/** What the side chat is told about the answer, once it has been checked. */
+/** What the side chat is told about the answer, once it has been checked or shown. */
 const checked = computed(() => {
+  const s = solution.value
+  if (s) return { feedback: `The learner did not know how to answer and was shown this solution: ${s.solution} ${s.explanation}` }
   const e = evaluation.value
   if (!e) return {}
   return { answer: answer.value, feedback: [e.feedback, e.corrected && `Corrected: ${e.corrected}`].filter(Boolean).join(' ') }
@@ -69,6 +73,24 @@ async function check() {
   }
 }
 
+/** "I don't know": the AI shows a solution and explains it. It counts as a failed scenario. */
+async function giveUp() {
+  if (!scenario.value || state.value !== 'ready') return
+  state.value = 'explaining'
+  try {
+    solution.value = await $fetch<ScenarioSolution>(`/api/words/${props.wordId}/explain`, {
+      method: 'POST',
+      body: scenario.value,
+    })
+    state.value = 'done'
+    emit('result', false)
+  }
+  catch (e) {
+    toastError(e)
+    state.value = 'ready'
+  }
+}
+
 onMounted(load)
 </script>
 
@@ -110,17 +132,27 @@ onMounted(load)
       </div>
 
       <form class="flex gap-2" @submit.prevent="check">
-        <Input
-          ref="inputEl"
-          v-model="answer"
-          class="h-10 text-base"
-          autocomplete="off"
-          spellcheck="false"
-          maxlength="500"
-          placeholder="Write a whole sentence"
-          aria-label="Your answer"
-          :disabled="state !== 'ready'"
-        />
+        <InputGroup class="h-10">
+          <InputGroupInput
+            ref="inputEl"
+            v-model="answer"
+            class="text-base"
+            autocomplete="off"
+            spellcheck="false"
+            maxlength="500"
+            placeholder="Write a sentence"
+            aria-label="Your answer"
+            :disabled="state !== 'ready'"
+          />
+          <!-- Only while the box is empty: once the learner starts typing, they are trying. -->
+          <InputGroupAddon v-if="!answer && !evaluation && !solution" align="inline-end">
+            <InputGroupButton class="text-muted-foreground" :disabled="state !== 'ready'" @click="giveUp">
+              <Spinner v-if="state === 'explaining'" />
+              <CircleQuestionMarkIcon v-else />
+              I don't know
+            </InputGroupButton>
+          </InputGroupAddon>
+        </InputGroup>
         <Button type="submit" size="lg" :disabled="state !== 'ready' || !answer.trim()">
           <Spinner v-if="state === 'checking'" />
           {{ state === 'checking' ? 'Checking…' : 'Check' }}
@@ -134,6 +166,15 @@ onMounted(load)
         </p>
         <p v-if="evaluation.modelAnswer">
           <span class="text-muted-foreground">Example:</span> {{ evaluation.modelAnswer }}
+        </p>
+      </VerdictPanel>
+
+      <VerdictPanel v-if="solution" verdict="solution" title="Here's how you could say it" class="space-y-2 text-sm">
+        <p class="text-base font-medium">
+          {{ solution.solution }}
+        </p>
+        <p v-if="solution.explanation">
+          {{ solution.explanation }}
         </p>
       </VerdictPanel>
 

@@ -68,6 +68,12 @@ export interface ScenarioEvaluation {
   modelAnswer: string
 }
 
+/** What the teacher shows after "I don't know": a model answer and how it works. */
+export interface ScenarioSolution {
+  solution: string
+  explanation: string
+}
+
 export interface ApiKeyStatus {
   exists: boolean
   /** First characters of the key, to tell which one is active. The key itself is never stored. */
