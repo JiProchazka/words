@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { FlameIcon, RefreshCwIcon, Trash2Icon } from '@lucide/vue'
+import { FlameIcon, RecycleIcon, RefreshCwIcon, Trash2Icon } from '@lucide/vue'
 import type { WordDTO } from '#shared/types'
 import { toast } from 'vue-sonner'
 
@@ -32,18 +32,32 @@ const saveDeadline = () => run(async () => {
 })
 
 /** What the shared confirmation dialog is asking about; null while it is closed. */
-const pendingDelete = ref<{ title: string, description: string, run: () => Promise<void> } | null>(null)
+const pendingConfirm = ref<{ title: string, description: string, confirmLabel: string, run: () => Promise<void> } | null>(null)
 const confirmOpen = computed({
-  get: () => pendingDelete.value !== null,
+  get: () => pendingConfirm.value !== null,
   set: (open) => {
-    if (!open) pendingDelete.value = null
+    if (!open) pendingConfirm.value = null
   },
 })
 
+function askResetDeck() {
+  pendingConfirm.value = {
+    title: `Reset progress of “${deck.value?.name}”?`,
+    description: 'Every word becomes new again, and its schedule, review history and leech status are cleared. The words, notes and mnemonics stay. This cannot be undone.',
+    confirmLabel: 'Reset',
+    run: async () => {
+      deck.value = await $fetch(`/api/decks/${id}/reset`, { method: 'POST' })
+      await refreshWords()
+      toast.success('Progress reset')
+    },
+  }
+}
+
 function askDeleteDeck() {
-  pendingDelete.value = {
+  pendingConfirm.value = {
     title: `Delete “${deck.value?.name}”?`,
     description: 'The deck and all its words will be deleted. This cannot be undone.',
+    confirmLabel: 'Delete',
     run: async () => {
       await $fetch(`/api/decks/${id}`, { method: 'DELETE' })
       await navigateTo('/')
@@ -52,9 +66,10 @@ function askDeleteDeck() {
 }
 
 function askDeleteWord(w: WordDTO) {
-  pendingDelete.value = {
+  pendingConfirm.value = {
     title: `Delete “${w.term}”?`,
     description: 'The word and its review history will be deleted. This cannot be undone.',
+    confirmLabel: 'Delete',
     run: async () => {
       await $fetch(`/api/words/${w.id}`, { method: 'DELETE' })
       await refresh()
@@ -63,8 +78,8 @@ function askDeleteWord(w: WordDTO) {
   }
 }
 
-function confirmDelete() {
-  const pending = pendingDelete.value
+function confirmPending() {
+  const pending = pendingConfirm.value
   if (pending) void run(pending.run)
 }
 
@@ -97,7 +112,10 @@ function updateLeech(w: WordDTO) {
             </Label>
             <Input id="deadline" v-model="deadline" type="date" class="w-40" @change="saveDeadline" />
           </div>
-          <Button variant="ghost" size="icon" aria-label="Delete deck" @click="askDeleteDeck">
+          <Button variant="ghost" size="icon" aria-label="Reset progress" title="Reset progress" @click="askResetDeck">
+            <RecycleIcon />
+          </Button>
+          <Button variant="ghost" size="icon" aria-label="Delete deck" title="Delete deck" @click="askDeleteDeck">
             <Trash2Icon />
           </Button>
         </div>
@@ -197,11 +215,11 @@ function updateLeech(w: WordDTO) {
 
     <ConfirmDialog
       v-model:open="confirmOpen"
-      :title="pendingDelete?.title ?? ''"
-      :description="pendingDelete?.description ?? ''"
-      confirm-label="Delete"
+      :title="pendingConfirm?.title ?? ''"
+      :description="pendingConfirm?.description ?? ''"
+      :confirm-label="pendingConfirm?.confirmLabel ?? ''"
       destructive
-      @confirm="confirmDelete"
+      @confirm="confirmPending"
     />
 
     <WordDialog :word="selected" @close="selected = null" @changed="refresh" />

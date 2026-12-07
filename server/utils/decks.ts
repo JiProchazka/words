@@ -61,6 +61,22 @@ export async function deleteDeck(userId: string, id: number): Promise<void> {
   if (!deleted.length) throw notFound()
 }
 
+/**
+ * Sets every word of the deck back to new: no FSRS card, no due date, no failures, not a leech, and no
+ * review history. The words themselves, with their notes, mnemonics and mix-ups, stay.
+ */
+export async function resetDeckProgress(userId: string, id: number): Promise<void> {
+  await useDB().transaction(async (tx) => {
+    const [deck] = await tx.select({ id: tables.decks.id }).from(tables.decks).where(owned(userId, id))
+    if (!deck) throw notFound()
+    const deckWords = tx.select({ id: tables.words.id }).from(tables.words).where(eq(tables.words.deckId, deck.id))
+    await tx.delete(tables.reviews).where(inArray(tables.reviews.wordId, deckWords))
+    await tx.update(tables.words)
+      .set({ card: null, due: null, failures: 0, leech: false })
+      .where(eq(tables.words.deckId, deck.id))
+  })
+}
+
 /** Whole days from today to a YYYY-MM-DD date, in the server's time zone; negative if in the past. */
 function daysUntil(day: string, from = new Date()): number {
   const [y, m, d] = day.split('-').map(Number)
