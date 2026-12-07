@@ -21,7 +21,9 @@ useHead({ title: () => session.value?.deck.name ?? 'Session' })
 
 const current = computed(() => order.value[position.value] ?? null)
 const currentWord = computed(() => (current.value ? words.get(current.value.wordId) ?? null : null))
-const pct = computed(() => (order.value.length ? (position.value / order.value.length) * 100 : 0))
+/** The card on screen, counted from 1: the last card is N / N, and the closing card is not counted. */
+const cardNumber = computed(() => position.value + 1)
+const pct = computed(() => (order.value.length ? (cardNumber.value / order.value.length) * 100 : 0))
 const caption = computed(() => (currentWord.value?.isNew ? 'New word' : 'Review'))
 
 // Enter leaves the finished session, but not the same Enter that finished the last card.
@@ -117,7 +119,7 @@ onMounted(load)
       </BackLink>
       <Progress v-if="phase === 'quiz'" :model-value="pct" />
       <p v-if="phase === 'quiz'" class="text-xs text-muted-foreground">
-        {{ position }} / {{ order.length }}
+        {{ cardNumber }} / {{ order.length }}
       </p>
     </div>
 
