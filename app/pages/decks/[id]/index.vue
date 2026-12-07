@@ -31,30 +31,30 @@ const saveDeadline = () => run(async () => {
   toast.success('Deadline updated')
 })
 
-/** What the shared confirmation dialog is asking about; null while it is closed. */
+// What the shared confirmation dialog asks about. It stays set after the dialog closes: the confirm
+// button closes the dialog before the confirm handler runs, and the dialog still shows it while it fades out.
 const pendingConfirm = ref<{ title: string, description: string, confirmLabel: string, run: () => Promise<void> } | null>(null)
-const confirmOpen = computed({
-  get: () => pendingConfirm.value !== null,
-  set: (open) => {
-    if (!open) pendingConfirm.value = null
-  },
-})
+const confirmOpen = ref(false)
+function ask(pending: NonNullable<typeof pendingConfirm.value>) {
+  pendingConfirm.value = pending
+  confirmOpen.value = true
+}
 
 function askResetDeck() {
-  pendingConfirm.value = {
+  ask({
     title: `Reset progress of “${deck.value?.name}”?`,
     description: 'Every word becomes new again, and its schedule, review history and leech status are cleared. The words, notes and mnemonics stay. This cannot be undone.',
     confirmLabel: 'Reset',
     run: async () => {
-      deck.value = await $fetch(`/api/decks/${id}/reset`, { method: 'POST' })
-      await refreshWords()
+      await $fetch(`/api/decks/${id}/reset`, { method: 'POST' })
+      await refresh()
       toast.success('Progress reset')
     },
-  }
+  })
 }
 
 function askDeleteDeck() {
-  pendingConfirm.value = {
+  ask({
     title: `Delete “${deck.value?.name}”?`,
     description: 'The deck and all its words will be deleted. This cannot be undone.',
     confirmLabel: 'Delete',
@@ -62,11 +62,11 @@ function askDeleteDeck() {
       await $fetch(`/api/decks/${id}`, { method: 'DELETE' })
       await navigateTo('/')
     },
-  }
+  })
 }
 
 function askDeleteWord(w: WordDTO) {
-  pendingConfirm.value = {
+  ask({
     title: `Delete “${w.term}”?`,
     description: 'The word and its review history will be deleted. This cannot be undone.',
     confirmLabel: 'Delete',
@@ -75,7 +75,7 @@ function askDeleteWord(w: WordDTO) {
       await refresh()
       toast.success('Word deleted')
     },
-  }
+  })
 }
 
 function confirmPending() {
