@@ -159,8 +159,8 @@ function updateLeech(w: WordDTO) {
                 </TableCell>
                 <TableCell>{{ w.translation }}</TableCell>
                 <TableCell>
-                  <Badge :variant="w.isNew ? 'outline' : 'default'">
-                    {{ w.isNew ? 'New' : 'Learned' }}
+                  <Badge :variant="wordStatus(w).variant">
+                    {{ wordStatus(w).label }}
                   </Badge>
                 </TableCell>
                 <TableCell class="text-right text-muted-foreground">

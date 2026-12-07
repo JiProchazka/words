@@ -6,7 +6,7 @@ const props = defineProps<{ plan: Plan, deckId: number }>()
 const todayCount = computed(() => props.plan.newCount + props.plan.dueCount)
 const numbers = computed(() => [
   { label: 'New', value: props.plan.newCount },
-  { label: 'Due now', value: props.plan.dueCount },
+  { label: 'Due today', value: props.plan.dueCount },
   { label: 'Learned', value: props.plan.learned },
 ])
 </script>

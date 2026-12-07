@@ -10,6 +10,8 @@ export interface WordDTO {
   contrast: string | null
   /** True until the word has been tested once. */
   isNew: boolean
+  /** Tested before and due today or earlier, at any time of the day. */
+  isDue: boolean
   /** When the word is next due; null while new. */
   due: number | null
   failures: number

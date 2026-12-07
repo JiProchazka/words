@@ -10,6 +10,7 @@ export function toWordDTO(w: WordRow): WordDTO {
     mnemonic: w.mnemonic,
     contrast: w.contrast,
     isNew: w.card === null,
+    isDue: w.card !== null && isDueToday(w.due),
     due: w.due?.getTime() ?? null,
     failures: w.failures,
     leech: w.leech,

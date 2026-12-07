@@ -33,7 +33,7 @@ const save = () => run(async () => {
       <DialogHeader>
         <DialogTitle>{{ word.term }}</DialogTitle>
         <DialogDescription>
-          {{ word.isNew ? 'New' : 'Learned' }}
+          {{ wordStatus(word).label }}
           <template v-if="word.failures">
             · failed {{ word.failures }}×
           </template>

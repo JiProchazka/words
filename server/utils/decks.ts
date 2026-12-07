@@ -73,12 +73,14 @@ function daysUntil(day: string, from = new Date()): number {
 export async function withPlans(decks: DeckRow[]): Promise<DeckWithPlan[]> {
   if (!decks.length) return []
   const w = tables.words
+  // Same rule as isDueToday: due any time before tomorrow.
+  const tomorrow = startOfTomorrow().toISOString()
   // count() is a bigint in Postgres, which the driver hands back as a string: cast to int.
   const rows = await useDB().select({
     deckId: w.deckId,
     total: sql<number>`count(*)::int`,
     newCount: sql<number>`count(*) filter (where ${w.card} is null)::int`,
-    dueCount: sql<number>`count(*) filter (where ${w.card} is not null and ${w.due} <= now())::int`,
+    dueCount: sql<number>`count(*) filter (where ${w.card} is not null and ${w.due} < ${tomorrow}::timestamptz)::int`,
     leechCount: sql<number>`count(*) filter (where ${w.leech})::int`,
   }).from(w).where(inArray(w.deckId, decks.map(d => d.id))).groupBy(w.deckId)
   const counts = new Map(rows.map(r => [r.deckId, r]))
