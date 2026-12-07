@@ -146,7 +146,7 @@ Save the file and close the editor.
 
 > **Keep `.env` to yourself.** The `DATABASE_URL` line is the key to all your data. Do not send the file to anyone and do not upload it anywhere. If Supabase shows you a key called *secret* or *service_role*, do not put it in this file at all: the app does not need it.
 
-### Step 6 (optional): Switch on the AI
+### Step 6: Switch on the AI
 
 The AI writes translations and notes for your words, invents the sentence exercises and judges your answers, and answers questions in the side chat. It works with any service that offers an "OpenAI-compatible" API. You pay that service for what you use.
 
